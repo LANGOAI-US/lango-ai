@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, Easing, Image, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { requireOptionalNativeModule, useEvent } from 'expo';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { StatusBar } from 'expo-status-bar';
 import { T, tap } from '@/components/ui';
 import { shareUrl, tourUrl } from '@/lib/share';
 import { TOUR_CAPTIONS, captionAt } from '@/lib/tourCaptions';
@@ -70,6 +71,23 @@ export function TourPopup({ visible, onClose }: { visible: boolean; onClose: () 
     Animated.timing(shown, { toValue: 1, duration: 220, easing: Easing.out(Easing.cubic), useNativeDriver: Platform.OS !== 'web' }).start();
   }, [visible, shown]);
 
+  // A phone held upright gets the tall video on the whole screen, like a story: the biggest picture the
+  // screen allows, with the controls around it. Laptops, tablets and phones on their side keep the card.
+  // The layout is chosen once, when the tour opens: turning the phone while it plays keeps the same
+  // player (and what has been watched) instead of swapping to the card and downloading the video again.
+  const [storyLocked, setStoryLocked] = useState<boolean | null>(null);
+  if (visible && storyLocked === null) setStoryLocked(tall && !!video());
+  if (!visible && storyLocked !== null) setStoryLocked(null);
+  if (storyLocked ?? (tall && !!video())) {
+    return (
+      <Modal visible={visible} transparent animationType="none" onRequestClose={onClose} statusBarTranslucent>
+        <Animated.View style={[StyleSheet.absoluteFill, { opacity: shown }]} accessibilityViewIsModal>
+          {visible ? <StoryTour uri={`${base}/${file}.mp4`} poster={`${base}/${file}.jpg`} onClose={onClose} /> : null}
+        </Animated.View>
+      </Modal>
+    );
+  }
+
   return (
     // Only the backdrop fades. The card is solid from its first frame, so the page behind never
     // shows through it while it opens.
@@ -101,9 +119,15 @@ export function TourPopup({ visible, onClose }: { visible: boolean; onClose: () 
 
 type AreaProps = { uri: string; poster: string; w: number; h: number; wide: number; short: boolean; compact: boolean };
 
-function PlayerArea({ uri, poster, w, h, wide, short, compact }: AreaProps) {
-  const { t } = useT();
-  const { useVideoPlayer, VideoView } = video()!;
+/**
+ * The tour's player, shared by the card and the full-screen story: play, pause, stop, captions and
+ * errors. `onProgress` gets how far the video is (0 to 1) four times a second while it plays; it is
+ * meant for an Animated value, so the progress bar moves without redrawing the screen.
+ */
+function useTourPlayer(uri: string, onProgress?: (fraction: number) => void) {
+  const { useVideoPlayer } = video()!;
+  const progressRef = useRef(onProgress);
+  useEffect(() => { progressRef.current = onProgress; }, [onProgress]);
   // The player starts empty: the video (several MB) is only fetched once Play is tapped, so opening the
   // popup on first launch never competes with the app itself for a phone's data and processor.
   const player = useVideoPlayer(null, (p) => { p.loop = false; });
@@ -117,15 +141,18 @@ function PlayerArea({ uri, poster, w, h, wide, short, compact }: AreaProps) {
   // whole video). The timer is ours, so it stops with a pause and when the popup closes. (The player's
   // own time events keep a timer running in the browser after the popup is gone.)
   const [cue, setCue] = useState(-1);
-  const [captions, setCaptions] = useState(true);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     if (!isPlaying) return;
-    const id = setInterval(() => setCue(captionAt(player.currentTime)), 250);
+    const id = setInterval(() => {
+      setCue(captionAt(player.currentTime));
+      const d = player.duration;
+      if (d > 0) progressRef.current?.(Math.min(1, player.currentTime / d));
+    }, 250);
     return () => clearInterval(id);
   }, [isPlaying, player]);
   useEffect(() => {
-    const end = player.addListener('playToEnd', () => { setEnded(true); setCue(-1); });
+    const end = player.addListener('playToEnd', () => { setEnded(true); setCue(-1); progressRef.current?.(1); });
     // No connection: say so, and let Play fetch the video again.
     const state = player.addListener('statusChange', (e) => {
       if (e.status !== 'error') return;
@@ -160,6 +187,25 @@ function PlayerArea({ uri, poster, w, h, wide, short, compact }: AreaProps) {
     player.play();
   };
 
+  const stop = () => {
+    tap();
+    player.pause();
+    player.seekBy(-player.currentTime);
+    setStarted(false);
+    setEnded(false);
+    setCue(-1);
+    progressRef.current?.(0);
+  };
+
+  return { player, isPlaying, status, started, ended, loaded, cue, failed, toggle, stop };
+}
+
+function PlayerArea({ uri, poster, w, h, wide, short, compact }: AreaProps) {
+  const { t } = useT();
+  const { VideoView } = video()!;
+  const { player, isPlaying, status, started, ended, loaded, cue, failed, toggle, stop } = useTourPlayer(uri);
+  const [captions, setCaptions] = useState(true);
+
   return (
     <View style={{ alignItems: 'center' }}>
       <Pressable onPress={toggle} style={[styles.video, { width: w, height: h }]} accessibilityRole="button" accessibilityLabel={t(isPlaying ? 'Pause' : 'Play')}>
@@ -183,7 +229,7 @@ function PlayerArea({ uri, poster, w, h, wide, short, compact }: AreaProps) {
           <Ionicons name={isPlaying ? 'pause' : ended ? 'refresh' : 'play'} size={18} color={colors.brand} />
           <T w="semibold" size={14} color={colors.brand} numberOfLines={1} style={{ flexShrink: 1 }}>{t(isPlaying ? 'Pause' : ended ? 'Watch again' : 'Play')}</T>
         </Pressable>
-        <Pressable onPress={() => { tap(); player.pause(); player.seekBy(-player.currentTime); setStarted(false); setEnded(false); setCue(-1); }} style={[styles.ctrlBtn, compact && styles.tight]} accessibilityRole="button" accessibilityLabel={t('Stop')}>
+        <Pressable onPress={stop} style={[styles.ctrlBtn, compact && styles.tight]} accessibilityRole="button" accessibilityLabel={t('Stop')}>
           <Ionicons name="stop" size={16} color={colors.inkSoft} />
           {compact ? null : <T w="semibold" size={14} color={colors.inkSoft}>{t('Stop')}</T>}
         </Pressable>
@@ -191,6 +237,63 @@ function PlayerArea({ uri, poster, w, h, wide, short, compact }: AreaProps) {
           <Ionicons name="logo-closed-captioning" size={20} color={captions ? colors.brand : colors.inkSoft} />
         </Pressable>
       </View>
+    </View>
+  );
+}
+
+/** The tour on a phone held upright: the video as large as the screen allows, like a story. */
+function StoryTour({ uri, poster, onClose }: { uri: string; poster: string; onClose: () => void }) {
+  const { t } = useT();
+  const insets = useSafeAreaInsets();
+  const { VideoView } = video()!;
+  const [progress] = useState(() => new Animated.Value(0));
+  const { player, isPlaying, status, started, ended, loaded, cue, failed, toggle } = useTourPlayer(uri, (f) => progress.setValue(f));
+  const [captions, setCaptions] = useState(true);
+  // The space left for the video, measured once it is laid out: the picture is fitted into it at 9:16,
+  // so its rounded corners sit on the picture itself, not on empty space beside it.
+  const [area, setArea] = useState({ w: 0, h: 0 });
+  const vw = Math.min(area.w, area.h * (9 / 16));
+  const vh = vw * (16 / 9);
+  const line = failed
+    ? t('The video could not load. Check your connection and tap Play again.')
+    : cue >= 0 && started ? t(TOUR_CAPTIONS[cue].body) : started ? '' : t('Captions are on, in your language.');
+  return (
+    <View style={[styles.story, { paddingTop: insets.top + 10, paddingBottom: insets.bottom + 14 }]}>
+      {/* Light clock and battery on the dark screen in the phone apps; back to dark when the tour closes. */}
+      <StatusBar style="light" />
+      <View style={styles.storyTrack} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        <Animated.View style={[styles.storyFill, { width: progress.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }) }]} />
+      </View>
+      <View style={styles.storyBar}>
+        <T w="bold" size={16} color={colors.white} numberOfLines={1} style={{ flex: 1 }}>{t('Lango AI in one minute')}</T>
+        <Pressable onPress={() => { tap(); setCaptions((on) => !on); }} hitSlop={6} style={[styles.storyBtn, captions && styles.storyBtnOn]} accessibilityRole="switch" accessibilityState={{ checked: captions }} accessibilityLabel={t('Captions')}>
+          <Ionicons name="logo-closed-captioning" size={20} color={colors.white} />
+        </Pressable>
+        <Pressable onPress={onClose} hitSlop={6} style={[styles.storyBtn, styles.storySkip]} accessibilityRole="button" accessibilityLabel={t('Skip')}>
+          <T w="semibold" size={14} color={colors.white}>{t('Skip')}</T>
+          <Ionicons name="close" size={18} color={colors.white} />
+        </Pressable>
+      </View>
+      <View style={styles.storyArea} onLayout={(e) => { const { width, height } = e.nativeEvent.layout; if (Math.round(width) !== area.w || Math.round(height) !== area.h) setArea({ w: Math.round(width), h: Math.round(height) }); }}>
+        {vw > 0 ? (
+          <Pressable onPress={toggle} style={[styles.storyVideo, { width: vw, height: vh }]} accessibilityRole="button" accessibilityLabel={t(isPlaying ? 'Pause' : 'Play')}>
+            {loaded ? <VideoView player={player} style={styles.storyMedia} contentFit="cover" nativeControls={false} pointerEvents="none" /> : null}
+            {!started ? <Image source={{ uri: poster }} style={styles.storyMedia} resizeMode="cover" /> : null}
+            {!isPlaying ? (
+              <View style={styles.bigPlay} pointerEvents="none">
+                {started && status === 'loading' ? <ActivityIndicator color={colors.white} size="large" /> : <Ionicons name={ended ? 'refresh' : 'play'} size={40} color={colors.white} style={ended ? null : { marginStart: 4 }} />}
+              </View>
+            ) : null}
+          </Pressable>
+        ) : null}
+      </View>
+      {/* Three lines are kept free under the video, so it never jumps while the captions change. */}
+      <View style={styles.storyCaption} accessibilityLiveRegion="polite">
+        {captions ? <T size={15} color={cue >= 0 && started ? colors.white : 'rgba(255,255,255,0.7)'} numberOfLines={3} style={{ textAlign: 'center', lineHeight: 21 }}>{line}</T> : null}
+      </View>
+      <Pressable onPress={onClose} style={styles.start} accessibilityRole="button">
+        <T w="semibold" size={15} color={colors.white}>{t('Start using Lango')}</T>
+      </Pressable>
     </View>
   );
 }
@@ -221,4 +324,15 @@ const styles = StyleSheet.create({
   tight: { paddingHorizontal: 12 },
   ccBtn: { paddingHorizontal: 12, flexShrink: 0 },
   start: { marginTop: 10, height: 48, borderRadius: radius.md, backgroundColor: colors.brand, alignItems: 'center', justifyContent: 'center' },
+  story: { flex: 1, backgroundColor: '#0E0F1A', paddingHorizontal: 16 },
+  storyTrack: { height: 3, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.25)', overflow: 'hidden' },
+  storyFill: { height: 3, backgroundColor: colors.white },
+  storyBar: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10, marginBottom: 10 },
+  storyBtn: { height: 44, minWidth: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.14)' },
+  storyBtnOn: { backgroundColor: 'rgba(236,45,94,0.85)' },
+  storySkip: { flexDirection: 'row', gap: 4, paddingHorizontal: 14 },
+  storyArea: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  storyVideo: { borderRadius: radius.lg, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: '#1B1C2B' },
+  storyMedia: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, width: '100%', height: '100%' },
+  storyCaption: { height: 74, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center' },
 });

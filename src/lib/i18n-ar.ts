@@ -1441,7 +1441,7 @@ export const AR: Record<string, string> = {
   "Lango is listening": "لانجو يستمع",
   "Lango hears your side": "لانجو يسمع كلامك أنت في المكالمة",
   "Your everyday conversations are where improvement begins.": "محادثاتك اليومية هي بداية التحسّن.",
-  "Turn on your Live Coach once. It listens to your meetings, your calls and your everyday conversations, and Lango turns them into your weekly report.": "شغّل المدرّب المباشر مرة واحدة. يستمع إلى اجتماعاتك ومكالماتك ومحادثاتك اليومية، ويحوّلها لانجو إلى تقريرك الأسبوعي.",
+  "Turn on your Live Coach once. It listens to your meetings, your video calls and your everyday conversations, and Lango turns them into your weekly report.": "شغّل المدرّب المباشر مرة واحدة. يستمع إلى اجتماعاتك ومكالمات الفيديو ومحادثاتك اليومية، ويحوّلها لانجو إلى تقريرك الأسبوعي.",
   "Your starting level: {level} (a first impression, not an exam)": "مستواك المبدئي: {level} (انطباع أولي، وليس اختباراً)",
   "Your answers became your first session": "إجاباتك صارت جلستك الأولى",
   "Your next conversation is your next step up.": "محادثتك القادمة هي خطوتك القادمة للأعلى.",
@@ -2001,4 +2001,13 @@ export const AR: Record<string, string> = {
   "These corrections are kept with your mistakes in Practice. You can practise them there any time.": "هذه التصحيحات محفوظة مع أخطائك في صفحة التمرين. تقدر تتمرّن عليها هناك في أي وقت.",
   "Open Practice": "افتح التمرين",
   "1 time": "مرة واحدة",
+  // Welcome page points.
+  "Your conversations become lessons": "محادثاتك تصبح دروساً",
+  "Turn on the Live Coach and Lango listens to your meetings, video calls and everyday talk while it is on.": "شغّل المدرّب المباشر، ويستمع لانجو إلى اجتماعاتك ومكالمات الفيديو وكلامك اليومي ما دام مشغّلاً.",
+  "Or record when you like": "أو سجّل متى شئت",
+  "Tap the mic, talk about anything, and see what to improve, a better way to say it, and why.": "اضغط على الميكروفون، وتحدّث عن أي شيء، وشاهد ما يمكنك تحسينه، وطريقة أفضل لقوله، ولماذا.",
+  "Your mistakes become cards": "أخطاؤك تصبح كروتاً",
+  "See what you said, flip the card for the right way, and practise until it sticks.": "شاهد ما قلته، واقلب الكرت لترى الطريقة الصحيحة، وتدرّب حتى تثبت.",
+  "See how far you have come": "شاهد كم تقدّمت",
+  "A weekly report and your before and after, counted from what you really said.": "تقرير أسبوعي ومقارنة قبل وبعد، محسوبة مما قلته فعلاً.",
 };

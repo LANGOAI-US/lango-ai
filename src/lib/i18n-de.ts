@@ -1404,7 +1404,7 @@ export const DE: Record<string, string> = {
   "Lango is listening": "Lango hört zu",
   "Lango hears your side": "Lango hört deine Seite des Gesprächs",
   "Your everyday conversations are where improvement begins.": "Deine alltäglichen Gespräche sind der Anfang deiner Verbesserung.",
-  "Turn on your Live Coach once. It listens to your meetings, your calls and your everyday conversations, and Lango turns them into your weekly report.": "Schalte deinen Live-Coach einmal ein. Er hört bei deinen Meetings, Anrufen und alltäglichen Gesprächen zu, und Lango macht daraus deinen Wochenbericht.",
+  "Turn on your Live Coach once. It listens to your meetings, your video calls and your everyday conversations, and Lango turns them into your weekly report.": "Schalte deinen Live-Coach einmal ein. Er hört bei deinen Meetings, Videoanrufen und alltäglichen Gesprächen zu, und Lango macht daraus deinen Wochenbericht.",
   "Your starting level: {level} (a first impression, not an exam)": "Dein Startniveau: {level} (ein erster Eindruck, keine Prüfung)",
   "Your answers became your first session": "Deine Antworten sind deine erste Sitzung geworden",
   "Your next conversation is your next step up.": "Dein nächstes Gespräch ist dein nächster Schritt nach vorn.",
@@ -1963,4 +1963,13 @@ export const DE: Record<string, string> = {
   "These corrections are kept with your mistakes in Practice. You can practise them there any time.": "Diese Korrekturen bleiben bei deinen Fehlern unter Üben. Du kannst sie dort jederzeit üben.",
   "Open Practice": "Üben öffnen",
   "1 time": "1 mal",
+  // Welcome page points.
+  "Your conversations become lessons": "Deine Gespräche werden zu Lektionen",
+  "Turn on the Live Coach and Lango listens to your meetings, video calls and everyday talk while it is on.": "Schalte den Live-Coach ein, und Lango hört bei deinen Meetings, Videoanrufen und Alltagsgesprächen zu, solange er an ist.",
+  "Or record when you like": "Oder nimm auf, wann du willst",
+  "Tap the mic, talk about anything, and see what to improve, a better way to say it, and why.": "Tippe aufs Mikro, sprich über irgendwas und sieh, was du verbessern kannst, wie man es besser sagt und warum.",
+  "Your mistakes become cards": "Deine Fehler werden zu Karten",
+  "See what you said, flip the card for the right way, and practise until it sticks.": "Sieh, was du gesagt hast, dreh die Karte um für die richtige Form und übe, bis es sitzt.",
+  "See how far you have come": "Sieh, wie weit du gekommen bist",
+  "A weekly report and your before and after, counted from what you really said.": "Ein Wochenbericht und dein Vorher-Nachher, gezählt aus dem, was du wirklich gesagt hast.",
 };
