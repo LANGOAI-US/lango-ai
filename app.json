@@ -12,7 +12,7 @@
       "supportsTablet": false,
       "bundleIdentifier": "com.langoai.app",
       "infoPlist": {
-        "NSMicrophoneUsageDescription": "Lango AI listens to your practice recordings so it can give you feedback on how you speak.",
+        "NSMicrophoneUsageDescription": "Lango AI uses the microphone when you record, during practice calls, and while you have Live Coach turned on, so it can give you feedback on how you speak.",
         "ITSAppUsesNonExemptEncryption": false
       },
       "privacyManifests": {
@@ -88,7 +88,7 @@
       [
         "expo-audio",
         {
-          "microphonePermission": "Lango AI listens to your practice recordings so it can give you feedback on how you speak.",
+          "microphonePermission": "Lango AI uses the microphone when you record, during practice calls, and while you have Live Coach turned on, so it can give you feedback on how you speak.",
           "enableBackgroundPlayback": false,
           "enableBackgroundRecording": true
         }
@@ -109,7 +109,7 @@
       [
         "expo-speech-recognition",
         {
-          "microphonePermission": "Lango AI listens to your practice recordings so it can give you feedback on how you speak.",
+          "microphonePermission": "Lango AI uses the microphone when you record, during practice calls, and while you have Live Coach turned on, so it can give you feedback on how you speak.",
           "speechRecognitionPermission": "Lango AI follows your words live while you read a paragraph, so it can show each fix turning green as you say it.",
           "androidSpeechServicePackages": ["com.google.android.googlequicksearchbox", "com.google.android.as"]
         }
