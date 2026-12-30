@@ -2036,7 +2036,7 @@ export const DE: Record<string, string> = {
   "Eyes": "Augen",
   "Eye color": "Augenfarbe",
   "Round": "Rund",
-  "Almond": "Mandelförmig",
+  "Almond": "Mandel",
   "Big": "Groß",
   "Narrow": "Schmal",
   "Dark": "Dunkel",

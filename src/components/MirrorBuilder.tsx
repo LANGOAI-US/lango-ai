@@ -143,12 +143,12 @@ export function MirrorBuilder({ first, onTalk, onLater }: { first: boolean; onTa
   // Plain functions, not components, so a change redraws the choices without remounting them.
   // `close` shows the face up close (for the eyes), the rest shows head and shoulders.
   const thumb = (key: string, { patch, label, on, onPress, toggle, close }: { patch: LookHint; label: string; on: boolean; onPress: () => void; toggle?: boolean; close?: boolean }) => (
-    <Pressable key={key} onPress={onPress} accessibilityRole={toggle ? 'switch' : 'button'} accessibilityState={toggle ? { checked: on } : { selected: on }} accessibilityLabel={label} style={({ pressed }) => [styles.thumb, on && styles.thumbOn, { opacity: pressed ? 0.85 : 1 }]}>
-      <View style={[styles.thumbArt, { backgroundColor: room[0] }]}>
+    <Pressable key={key} onPress={onPress} accessibilityRole={toggle ? 'switch' : 'button'} accessibilityState={toggle ? { checked: on } : { selected: on }} accessibilityLabel={label} style={({ pressed }) => [styles.thumb, close && styles.thumbClose, on && styles.thumbOn, { opacity: pressed ? 0.85 : 1 }]}>
+      <View style={[styles.thumbArt, close && styles.thumbArtClose, { backgroundColor: room[0] }]}>
         {face ? (
           close ? (
-            // The eyes sit at 116 of the drawing's 240 x 280; at size 170 they land in the middle of the 74 px circle.
-            <View style={{ position: 'absolute', left: 37 - 85, top: 37 - 116 * (170 / 240) }}>
+            // The eyes sit at 116 of the drawing's 240 x 280; at size 170 they land in the middle of the 66 px circle.
+            <View style={{ position: 'absolute', left: 33 - 85, top: 33 - 116 * (170 / 240) }}>
               <face.CallCharacter look={face.fullLook({ ...look, ...patch, mood: 'friendly' }, name, gender)} gender={gender} size={170} reduced />
             </View>
           ) : (
@@ -182,9 +182,9 @@ export function MirrorBuilder({ first, onTalk, onLater }: { first: boolean; onTa
         );
       case 'eyes':
         return (
-          <View style={{ gap: 16 }}>
-            <View style={styles.grid}>{face.EYES.map((e) => thumb(e, { patch: { eyes: e }, label: t(EYES_LABEL[e]), on: (look.eyes || 'round') === e, close: true, onPress: () => set({ eyes: e }) }))}</View>
-            <T w="semibold" size={13} color={colors.inkSoft} style={{ textAlign: 'center' }}>{t('Eye color')}</T>
+          <View style={{ gap: 12 }}>
+            <View style={[styles.grid, { gap: 8 }]}>{face.EYES.map((e) => thumb(e, { patch: { eyes: e }, label: t(EYES_LABEL[e]), on: (look.eyes || 'round') === e, close: true, onPress: () => set({ eyes: e }) }))}</View>
+            <T w="semibold" size={13} color={colors.inkSoft} style={{ textAlign: 'center' }} accessibilityRole="header">{t('Eye color')}</T>
             <View style={styles.row}>{face.EYE_COLOR.map((c) => swatch(c, { color: face.IRIS[c], label: t(EYE_COLOR_LABEL[c]), on: (look.eyeColor || 'dark') === c, onPress: () => set({ eyeColor: c }) }))}</View>
           </View>
         );
@@ -309,9 +309,12 @@ const styles = StyleSheet.create({
   tab: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 44, paddingHorizontal: 14, borderRadius: 22, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line },
   tabOn: { backgroundColor: colors.brand, borderColor: colors.brand },
   options: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 24 },
-  row: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, justifyContent: 'center' },
+  row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'center' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, justifyContent: 'center' },
   thumb: { width: 88, alignItems: 'center', padding: 6, borderRadius: radius.lg, backgroundColor: colors.card, borderWidth: 2, borderColor: 'transparent', ...shadow },
+  // The eye close-ups: four fit in one row on a 360 px phone, so the colours below stay in view.
+  thumbClose: { width: 76, padding: 3 },
+  thumbArtClose: { width: 66, height: 66, borderRadius: 33 },
   thumbOn: { borderColor: colors.brand },
   thumbArt: { width: 74, height: 74, borderRadius: 37, overflow: 'hidden', alignItems: 'center', justifyContent: 'flex-end' },
   swatch: { width: 48, height: 48, borderRadius: 24, borderWidth: 3, borderColor: 'transparent', alignItems: 'center', justifyContent: 'center' },

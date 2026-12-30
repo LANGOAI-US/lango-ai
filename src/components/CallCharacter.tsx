@@ -269,8 +269,8 @@ export function CallCharacter({ look, gender, mood = 'idle', line, lineKey, size
         {[99, 141].map((x) => (
           <Animated.View key={x} style={[at(x, 116, eye.w, eye.h), styles.eye, eyeRadius(x < 120), { transform: [{ scaleY: blink }] }]}>
             {/* The coloured iris, its dark pupil and a light spot. */}
-            <Animated.View style={{ width: eye.iris * k, height: eye.iris * k, borderRadius: eye.iris * k, backgroundColor: iris, alignItems: 'center', justifyContent: 'center', transform: [{ translateY: eyeY }] }}>
-              {look.eyeColor !== 'dark' ? <View style={{ width: eye.iris * 0.5 * k, height: eye.iris * 0.5 * k, borderRadius: eye.iris * k, backgroundColor: '#1D1722' }} /> : null}
+            <Animated.View style={{ width: eye.iris * k, height: eye.iris * k, borderRadius: (eye.iris / 2) * k, backgroundColor: iris, alignItems: 'center', justifyContent: 'center', transform: [{ translateY: eyeY }] }}>
+              {look.eyeColor !== 'dark' ? <View style={{ width: eye.iris * 0.5 * k, height: eye.iris * 0.5 * k, borderRadius: eye.iris * 0.25 * k, backgroundColor: '#1D1722' }} /> : null}
               <View style={{ position: 'absolute', top: eye.iris * 0.15 * k, left: eye.iris * 0.55 * k, width: 3 * k, height: 3 * k, borderRadius: 2 * k, backgroundColor: '#FFFFFF' }} />
             </Animated.View>
           </Animated.View>
