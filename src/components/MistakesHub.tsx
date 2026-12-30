@@ -36,7 +36,9 @@ function useFace(): Face | null {
 }
 
 /** The learner's mirror, small, with what it says next to it. Still (no animation): it is company, not a call. */
-function MirrorSays({ face, text, size = 72, children }: { face: Face | null; text: string; size?: number; children?: React.ReactNode }) {
+function MirrorSays({ text, size = 72, children }: { text: string; size?: number; children?: React.ReactNode }) {
+  // Here, not in the page: when the drawing arrives only this redraws.
+  const face = useFace();
   const { profile } = useStore();
   const mirror = useMemo(() => mirrorOf(profile?.mirror), [profile?.mirror]);
   const gender = mirror?.gender || VOICES.find((v) => v.key === (mirror?.voice || 'maya'))?.gender || 'female';
@@ -81,7 +83,6 @@ export default function MistakesHub() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { learning, profile } = useStore();
-  const face = useFace();
   const hasMirror = !!mirrorOf(profile?.mirror);
   const { target } = usePracticeLanguage();
   const [now] = useState(() => Date.now());
@@ -144,7 +145,7 @@ export default function MistakesHub() {
               <T w="semibold" size={16} style={{ textAlign: 'center' }}>{t('No mistakes to practise yet')}</T>
               {/* The mirror offers a talk: the call finds what to practise, as any recording does. */}
               <View style={{ marginTop: 14 }}>
-                <MirrorSays face={face} size={84} text={t('Talk with me for a few minutes and I will find what to practise.')} />
+                <MirrorSays size={84} text={t('Talk with me for a few minutes and I will find what to practise.')} />
               </View>
               <Button label={t(hasMirror ? 'Talk with my mirror' : 'Make my mirror')} icon={hasMirror ? 'call' : 'happy'} onPress={() => { tap(); router.push(hasMirror ? { pathname: '/call', params: { scene: 'mirror' } } : '/mirror'); }} style={{ marginTop: 16 }} />
               <Button label={t('Record a practice')} icon="mic" variant="secondary" onPress={() => router.push('/practice')} style={{ marginTop: 8 }} />
@@ -181,7 +182,7 @@ export default function MistakesHub() {
 
               {/* The mirror keeps the learner company by the first card. */}
               <View style={{ marginTop: 14 }}>
-                <MirrorSays face={face} size={56} text={t("Let's practise this together.")} />
+                <MirrorSays size={56} text={t("Let's practise this together.")} />
               </View>
 
               {/* The card comes right under them: one tap and the practice has begun. */}
@@ -238,7 +239,7 @@ const styles = StyleSheet.create({
   bar: { flexDirection: 'row', gap: 3, height: 12, borderRadius: 6, overflow: 'hidden', marginTop: 10 },
   says: { flexDirection: 'row', alignItems: 'flex-end', gap: 10 },
   saysFace: { borderRadius: radius.lg, overflow: 'hidden', alignItems: 'center', justifyContent: 'flex-end' },
-  saysBubble: { flex: 1, backgroundColor: colors.brandSoft, borderRadius: radius.lg, borderBottomLeftRadius: 6, paddingHorizontal: 14, paddingVertical: 10 },
+  saysBubble: { flex: 1, backgroundColor: colors.brandSoft, borderRadius: radius.lg, borderBottomStartRadius: 6, paddingHorizontal: 14, paddingVertical: 10 },
   ai: { position: 'absolute', top: 5, left: 5, backgroundColor: 'rgba(14,15,26,0.6)', borderRadius: 6, paddingHorizontal: 4, paddingVertical: 1 },
   pause: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 12 },
   dot: { width: 22, height: 22, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },

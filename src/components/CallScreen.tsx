@@ -537,14 +537,19 @@ export default function CallScreen() {
   }
 
   const fixes: Fix[] = useMemo(() => messages.flatMap((m) => (m.role === 'me' && m.turn?.correction ? [m.turn.correction] : [])), [messages]);
+  // Filler words in what the learner said, counted on the device with the rules of every recording; nothing is
+  // sent. Only once the call is over (it is for the report), never during the call.
+  const over = phase === 'ending' || phase === 'report';
+  const fillerStats = useMemo(() => {
+    if (!over) return null;
+    const c = countFillers(messages.filter((m) => m.role === 'me').map((m) => m.text).join(' '), target);
+    return { fillers: c.fillers.slice().sort((a, b) => b.count - a.count), fillerTotal: c.total };
+  }, [over, messages, target]);
   const stats = useMemo(() => {
     const mine = messages.filter((m) => m.role === 'me');
-    // Filler words in what the learner said, counted on the device with the rules of every recording (a call is
-    // spoken; nothing here is sent anywhere). Only once the call has ended: it is for the report.
-    const fillers = length != null ? countFillers(mine.map((m) => m.text).join(' '), target) : null;
-    return { callSec: length, spokeSec: Math.round(spoken.current), words: mine.reduce((n, m) => n + countWords(m.text), 0), turns: mine.length, partial: messages.length > SENT, ...(fillers ? { fillers: fillers.fillers.slice().sort((a, b) => b.count - a.count), fillerTotal: fillers.total } : null) };
+    return { callSec: length, spokeSec: Math.round(spoken.current), words: mine.reduce((n, m) => n + countWords(m.text), 0), turns: mine.length, partial: messages.length > SENT, ...fillerStats };
     // `length` is set when the call ends, after the last answer was counted.
-  }, [messages, length, target]);
+  }, [messages, length, fillerStats]);
 
   const mood: CallMood = busy === 'speaking' ? 'speaking' : listening ? 'listening' : busy === 'thinking' || busy === 'hearing' || busy === 'connecting' ? 'thinking' : 'idle';
   // The picture takes what the header, the words under it and the buttons leave free.

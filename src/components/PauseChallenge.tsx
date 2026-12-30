@@ -4,7 +4,8 @@
 // and a take long enough to count is saved as a practice answer on each filler word being learned. Nothing is
 // sent before the mic is tapped, and the recording is not kept. Loaded only when its route opens.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, Linking, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, ActivityIndicator, Animated, Linking, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Button, Card, Chip, Header, Screen, T, fmtTime, tap } from './ui';
@@ -23,6 +24,7 @@ import { useReducedMotion } from '@/lib/useReducedMotion';
 import { grow } from '@/lib/recorderMeter';
 import { colors, radius, shadow } from '@/lib/theme';
 import { ltr } from '@/lib/i18n';
+import { targetName } from '@/lib/target';
 import { useT } from '@/lib/useT';
 
 type Face = typeof import('./CallCharacter');
@@ -41,7 +43,8 @@ const per100 = (n: number, words: number) => (words ? Math.round((n / words) * 1
 
 export function PauseChallenge({ onDone }: { onDone: () => void }) {
   const { t } = useT();
-  const { profile, patchProfile, learning, recordSkill } = useStore();
+  const router = useRouter();
+  const { profile, patchProfile, learning, recordSkills } = useStore();
   const { target } = usePracticeLanguage();
   const face = useFace();
   const reduced = useReducedMotion();
@@ -52,37 +55,58 @@ export function PauseChallenge({ onDone }: { onDone: () => void }) {
   const voice = mirror?.voice || 'maya';
   // The filler words being learned in this language; the challenge saves practice on them.
   const skills = useMemo(() => fillerSkills(learning, target), [learning, target]);
-  const [asked] = useState(() => askedBefore(skills));
+  const [asked, setAsked] = useState(() => askedBefore(skills));
   const [seed, setSeed] = useState(() => Math.floor(Math.random() * 8));
   const question = nextQuestion(target, asked, seed);
-  // The challenge before this one, kept as it was when the screen opened, to compare with.
-  const [before] = useState(() => lastPause(skills));
+  // The challenge before this one, to compare with: the last saved one, then each one done on this screen.
+  const [before, setBefore] = useState(() => lastPause(skills));
+  const [compareTo, setCompareTo] = useState(before);
   const take = useTake(PAUSE_MAX_SEC, () => ensureAiConsent(profile, patchProfile));
   const [step, setStep] = useState<Step | null>(null);
   const [result, setResult] = useState<PauseResult | null>(null);
   const [saved, setSaved] = useState<string[]>([]);
   const [problem, setProblem] = useState<{ message: string; take?: Take } | null>(null);
   const live = useRef(true);
-  useEffect(() => () => { live.current = false; stopSpeaking(); }, []);
+  // The take is not kept: its file is let go once it is written down, or when the screen closes.
+  const kept = useRef<string | null>(null);
+  const release = (uri: string | null) => {
+    if (Platform.OS === 'web' && uri?.startsWith('blob:')) { try { URL.revokeObjectURL(uri); } catch {} }
+    if (kept.current === uri) kept.current = null;
+  };
+  useEffect(() => () => { live.current = false; stopSpeaking(); release(kept.current); }, []);
 
   const process = async (tk: Take) => {
     setProblem(null);
-    if (tk.duration < 3) return setProblem({ message: t('Talk for at least {n} seconds so there is something to count.', { n: PAUSE_MIN_SEC }) });
+    kept.current = tk.uri;
+    // Too short to count: nothing is sent.
+    if (tk.duration < PAUSE_MIN_SEC) { release(tk.uri); return setProblem({ message: t('Talk for at least {n} seconds so there is something to count.', { n: PAUSE_MIN_SEC }) }); }
     setStep('transcribe');
     try {
       const res = await transcribe(tk.uri, target);
       if (!live.current) return;
+      // Answered in another language: its filler words are not this language's, so nothing is counted or saved.
+      if (res.detected && res.detected !== target) {
+        release(tk.uri);
+        setStep(null);
+        return setProblem({ message: t('That sounded like another language. Answer in {lang} so your filler words can be counted.', { lang: targetName(target) }) });
+      }
       const text = res.text || '';
       // Counted on this device, with the same rules as every recording; named as the learning profile names them.
       const c = countFillers(text, target);
       const r = pauseResult({ fillers: c.fillers.map((f) => ({ word: normWords(f.word).join(' '), count: f.count })).filter((f) => f.word), total: c.total }, countWords(text), res.duration ?? tk.duration);
       const at = Date.now();
       const out = pauseAttempts(skills, r, question, text, at);
-      out.forEach((x) => recordSkill(x.skillId, x.attempt));
+      if (out.length) recordSkills(out);
+      release(tk.uri);
       setSaved(out.map((x) => skills.find((s) => s.id === x.skillId)?.before || '').filter(Boolean));
+      // This one is compared with the one before it; the next one will be compared with this.
+      setCompareTo(before);
+      if (r.counts) { setBefore({ at, total: r.total, words: r.words }); setAsked((a) => [question, ...a].slice(0, 5)); }
       setResult(r);
       setStep(null);
       tap('success');
+      // Read out for screen readers on every phone (the live region is Android only).
+      AccessibilityInfo.announceForAccessibility(r.total === 0 ? t('No filler words. Well done!') : r.total === 1 ? t('1 filler word') : t('{n} filler words', { n: r.total }));
     } catch (e) {
       if (!live.current) return;
       setStep(null);
@@ -109,7 +133,7 @@ export function PauseChallenge({ onDone }: { onDone: () => void }) {
   const left = Math.max(0, PAUSE_MAX_SEC - take.seconds);
   const error = problem?.message || take.error;
   const nowRate = result ? per100(result.total, result.words) : 0;
-  const thenRate = before ? per100(before.total, before.words) : null;
+  const thenRate = compareTo ? per100(compareTo.total, compareTo.words) : null;
 
   return (
     <Screen>
@@ -118,13 +142,16 @@ export function PauseChallenge({ onDone }: { onDone: () => void }) {
         {/* The mirror asks the question. */}
         <View style={styles.askRow}>
           <LinearGradient colors={room} style={styles.face}>
-            {face && drawn ? <face.CallCharacter look={drawn} gender={gender} size={96} reduced={reduced || take.recording} /> : null}
+            {face && drawn ? <face.CallCharacter look={drawn} gender={gender} size={96} reduced={reduced || take.recording || !!step} /> : null}
             <View style={styles.ai}><T w="bold" size={9} color={colors.white}>AI</T></View>
           </LinearGradient>
           <View style={styles.bubble}>
             <T w="semibold" size={12} color={colors.inkSoft}>{t('Your mirror asks')}</T>
             <T w="bold" size={17} style={{ marginTop: 4, lineHeight: 24 }} content>{question}</T>
-            <View style={{ flexDirection: 'row', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
+          </View>
+        </View>
+        {/* Under the question at full width, so the buttons fit on the narrowest phones in every language. */}
+        <View style={{ flexDirection: 'row', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
               {voiceReady ? (
                 <Chip
                   label={t(playingKey === hearKey ? 'Stop' : 'Listen')}
@@ -133,8 +160,7 @@ export function PauseChallenge({ onDone }: { onDone: () => void }) {
                 />
               ) : null}
               {!take.recording && !step ? <Chip label={t('Another question')} icon="shuffle" onPress={another} /> : null}
-            </View>
-          </View>
+              {!mirror && !take.recording && !step ? <Chip label={t('Make my mirror')} icon="happy" onPress={() => { tap(); router.push('/mirror'); }} /> : null}
         </View>
 
         {!result ? (
@@ -185,7 +211,7 @@ export function PauseChallenge({ onDone }: { onDone: () => void }) {
         ) : (
           <View style={styles.micArea}>
             <Animated.View style={[styles.halo, { transform: [{ scale: take.recording ? grow(take.level, 0.32) : 1 }], opacity: take.recording ? 1 : 0 }]} />
-            <Pressable onPress={() => (take.recording ? take.stop() : start())} disabled={take.starting || take.stopping || !!step} accessibilityRole="button" accessibilityLabel={t(take.recording ? 'Stop recording' : 'Start recording')} style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.96 : 1 }] })}>
+            <Pressable onPress={() => (take.recording ? take.stop() : start())} disabled={take.starting || take.stopping || !!step} accessibilityRole="button" accessibilityState={{ disabled: take.starting || take.stopping || !!step, busy: take.starting || take.stopping || !!step }} accessibilityLabel={t(take.recording ? 'Stop recording' : 'Start recording')} style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.96 : 1 }] })}>
               <LinearGradient colors={take.recording || take.stopping ? [colors.ink, '#3A3F5C'] : ['#F4477A', colors.brand]} style={styles.mic}>
                 {take.starting || take.stopping ? <ActivityIndicator size="large" color={colors.white} /> : <Ionicons name={take.recording ? 'stop' : 'mic'} size={take.recording ? 40 : 48} color={colors.white} />}
               </LinearGradient>
@@ -195,7 +221,7 @@ export function PauseChallenge({ onDone }: { onDone: () => void }) {
               {take.stopping ? t('Saving…') : take.starting ? t('Starting…') : t(take.recording ? 'Listening... tap to finish' : 'Tap the mic and answer')}
             </T>
             {take.recording ? (
-              <Pressable onPress={() => take.stop(true)} style={{ marginTop: 12, padding: 10 }} accessibilityRole="button">
+              <Pressable onPress={() => take.stop(true)} style={{ marginTop: 12, minHeight: 44, minWidth: 44, paddingHorizontal: 12, justifyContent: 'center' }} accessibilityRole="button">
                 <T w="semibold" size={14} color={colors.inkFaint}>{t('Cancel')}</T>
               </Pressable>
             ) : null}
@@ -210,7 +236,7 @@ export function PauseChallenge({ onDone }: { onDone: () => void }) {
             </View>
             {problem?.take || (take.denied && Platform.OS !== 'web') ? (
               <View style={{ flexDirection: 'row', gap: 10, marginTop: 12, flexWrap: 'wrap' }}>
-                {problem?.take ? <Chip label={t('Try again')} icon="refresh" onPress={() => process(problem.take!)} /> : null}
+                {problem?.take ? <Chip label={t('Try again')} icon="refresh" onPress={() => { const tk = problem.take!; process(tk); }} /> : null}
                 {take.denied && Platform.OS !== 'web' ? <Chip label={t('Open settings')} icon="settings" onPress={() => Linking.openSettings()} /> : null}
               </View>
             ) : null}
@@ -231,7 +257,7 @@ const styles = StyleSheet.create({
   askRow: { flexDirection: 'row', gap: 12, alignItems: 'flex-start' },
   face: { width: 96, height: 112, borderRadius: radius.lg, overflow: 'hidden', alignItems: 'center', justifyContent: 'flex-end' },
   ai: { position: 'absolute', top: 6, left: 6, backgroundColor: 'rgba(14,15,26,0.6)', borderRadius: 6, paddingHorizontal: 5, paddingVertical: 1 },
-  bubble: { flex: 1, backgroundColor: colors.card, borderRadius: radius.lg, borderTopLeftRadius: 6, padding: 14, ...shadow },
+  bubble: { flex: 1, backgroundColor: colors.card, borderRadius: radius.lg, borderTopStartRadius: 6, padding: 14, ...shadow },
   words: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginTop: 10 },
   word: { backgroundColor: colors.fillerSoft, borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 3 },
   score: { width: 88, height: 88, borderRadius: 44, alignItems: 'center', justifyContent: 'center' },

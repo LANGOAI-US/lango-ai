@@ -102,7 +102,6 @@ export function RehearsalReport({ wrap, fixes, stats, target, voiceReady, savedI
         <Tile icon="text" value={String(stats.words)} label={t(stats.typed ? 'Words you wrote' : 'Words you said')} />
         <Tile icon="swap-vertical" value={String(stats.turns)} label={t('Your answers')} />
         <Tile icon="construct" value={String(fixes.length)} label={t('Mistakes corrected')} />
-        {stats.fillerTotal != null ? <Tile icon="chatbubble-ellipses" value={String(stats.fillerTotal)} label={t('Filler words')} /> : null}
       </View>
 
       {/* Filler words heard in this call, counted on the device; the pause challenge to practise them. */}

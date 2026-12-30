@@ -110,7 +110,8 @@ export function pauseAttempts(skills: Skill[], r: PauseResult, question: string,
     const n = r.fillers.find((f) => f.word === s.before)?.count || 0;
     return {
       skillId: s.id,
-      attempt: { id: `pause-${at}-${s.id}`, at, via: 'voice', ok: n <= PAUSE_OK, prompt: question, answer: text, pause: { fillers: n, total: r.total, words: r.words, sec: r.sec } },
+      // Only the start of what was said: the counts are what matter, and this is kept on every filler word.
+      attempt: { id: `pause-${at}-${s.id}`, at, via: 'voice', ok: n <= PAUSE_OK, prompt: question, answer: text.length > 140 ? `${text.slice(0, 139).trimEnd()}…` : text, pause: { fillers: n, total: r.total, words: r.words, sec: r.sec } },
     };
   });
 }

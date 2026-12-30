@@ -2082,4 +2082,6 @@ export const DE: Record<string, string> = {
   "Your mirror asks": "Dein Spiegel fragt",
   "{n} in every 100 words. A short pause sounds calmer than a filler word.": "{n} pro 100 Wörter. Eine kurze Pause klingt ruhiger als ein Füllwort.",
   "{w} words in {s} seconds": "{w} Wörter in {s} Sekunden",
+  "That sounded like another language. Answer in {lang} so your filler words can be counted.": "Das klang nach einer anderen Sprache. Antworte auf {lang}, damit deine Füllwörter gezählt werden.",
+  "{n} filler words in {w} words": "{n} Füllwörter in {w} Wörtern",
 };

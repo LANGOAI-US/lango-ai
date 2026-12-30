@@ -2120,4 +2120,6 @@ export const AR: Record<string, string> = {
   "Your mirror asks": "مرآتك تسأل",
   "{n} in every 100 words. A short pause sounds calmer than a filler word.": "{n} في كل 100 كلمة. الوقفة القصيرة أهدأ من كلمة الحشو.",
   "{w} words in {s} seconds": "{w} كلمة في {s} ثانية",
+  "That sounded like another language. Answer in {lang} so your filler words can be counted.": "بدا هذا بلغة أخرى. أجب بـ{lang} حتى تُعدّ كلمات الحشو عندك.",
+  "{n} filler words in {w} words": "{n} كلمات حشو في {w} كلمة",
 };
