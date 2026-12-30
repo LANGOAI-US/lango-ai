@@ -70,7 +70,8 @@ export type Session = {
   /** The language the explanations were written in. Older sessions have none (the app language then). */
   explainedIn?: string;
   /** Voice recognition was on for this recording: whether the learner's voice was found, and what was left out. */
-  voiceId?: VoiceNote;  /** A drive (car mode with the talking coach): what kind it was and what happened in it. Optional: only drives have it. */
+  voiceId?: VoiceNote;
+  /** A drive (car mode with the talking coach): what kind it was and what happened in it. Optional: only drives have it. */
   drive?: import('./driveCoach').DriveNote;
 };
 

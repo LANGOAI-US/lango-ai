@@ -114,6 +114,7 @@ async function open(browser, o) {
       if (body.mode === 'drive') {
         s.turns.push(body);
         const next = (o.coach || [])[s.turns.length - 1];
+        if (next?.delay) await new Promise((done) => setTimeout(done, next.delay));
         if (!next || next.fail) return r.fulfill({ status: 502, contentType: 'application/json', body: JSON.stringify({ error: 'The coach is busy. Please try again.' }) });
         return json({ intent: 'none', mode: null, correction: null, weight: null, pronunciation: null, used: [], missed: [], done: false, ...next });
       }
@@ -307,7 +308,7 @@ async function talk(browser) {
   check('the coach said hello by name and said how to stop', s.spoken.some((x) => x.startsWith('Hi Sam. Drive mode is on.') && x.includes('end the session')), s.spoken.slice(0, 2));
   check('the correction was said out loud, not shown', s.spoken.some((x) => x.includes("Say: I didn't go to the gym")), s.spoken);
   check('"speak slower" was understood and kept as the voice setting', prof.slowVoice === true, prof.slowVoice);
-  check('the goodbye says what happened: one mistake fixed, and where the report is', s.spoken.some((x) => x.includes('You fixed one of your mistakes yourself.') && x.includes('Your report is in Lango')), s.spoken[s.spoken.length - 1]);
+  check('the goodbye says what happened: one mistake fixed, and where the report is', s.spoken.some((x) => x.includes('You said one corrected sentence again, and got it right.') && x.includes('Your report is in Lango')), s.spoken[s.spoken.length - 1]);
   check('one drive is saved, once, as a conversation with its corrections', drives.length === 1 && drives[0].source === 'talk' && d.mode === 'mistakes' && d.turns === 5 && d.corrections.length === 1 && d.corrections[0].fixed === true && d.corrections[0].weight === 'repeat' && drives[0].grammar === 1 && s.wraps === 1, { drives, wraps: s.wraps });
   check('speaking time is the real length of the answers', d && d.spokeSec > 5 && d.spokeSec < d.totalSec, d && { spoke: d.spokeSec, total: d.totalSec });
   check('the focus point used right in a sentence of their own is counted, and saved to the learning profile', d && d.focus.some((f) => f.used === 1) && skills.some((k) => k.attempts.some((a) => a.via === 'voice' && a.ok)), { focus: d && d.focus, skills });
@@ -356,7 +357,7 @@ async function trouble(browser) {
   const drives = await savedDrives(s.p);
   console.log(`  ${r.sec} s`);
   check('it asks for the answer once more, then says it cannot go on and ends by itself', s.spoken.includes('I did not hear you. Take your time, and answer when you can.') && s.spoken.some((x) => x.startsWith('I cannot go on right now')) && end.includes('Your drive') && !mic.live, { spoken: s.spoken, end: end.slice(0, 200) });
-  check('nothing is saved from a drive in which the coach never answered', drives.length === 0 && s.wraps === 0 && end.includes('Nothing was said in this drive'), { drives, end: end.slice(0, 200) });
+  check('what the learner said is still saved, once, with why the drive ended', drives.length === 1 && drives[0].drive.turns === 1 && drives[0].drive.ended === 'trouble' && drives[0].transcript === 'My day is good.', drives);
   check('the screen never asked for a tap', !r.seen.has('Paused') && !r.seen.has('Tap the'), [...r.seen]);
   check('no page errors', !s.errs.length, s.errs);
   await s.ctx.close();
@@ -375,6 +376,60 @@ async function quiet(browser) {
   check('the screen never asked for a tap', !r.seen.has('Paused') && !/Tap the/.test(end), [...r.seen]);
   check('no page errors', !s.errs.length, s.errs);
   await s.ctx.close();
+}
+
+async function away(browser) {
+  console.log('\nLeaving the app while the coach is still thinking, and coming back before its answer arrives');
+  const s = await open(browser, { mode: 'daily', answers: ['My day is good.', 'My day is very good.', 'Stop.'], coach: [{ reply: 'This late answer must never be said.', delay: 7000 }, { reply: 'Glad to hear it. What will you do tonight?' }] });
+  await s.p.getByText('Start the drive').click();
+  await ride(s, 40000, { until: 'Thinking...' });
+  await hide(s.p, true);
+  await s.p.waitForTimeout(1500);
+  const draft = await savedDrives(s.p);
+  const gone = await s.p.evaluate(() => window.__mic());
+  await hide(s.p, false);
+  const r = await ride(s, 120000);
+  await s.p.waitForTimeout(1500);
+  const drives = await savedDrives(s.p);
+  const log = await s.p.evaluate(() => window.__log);
+  const all = await s.p.evaluate(() => JSON.parse(localStorage.getItem('lango:v1')).sessions.length);
+  console.log(`  ${r.sec} s, ${s.sent} answers written down, ${s.turns.length} coach turns`);
+  check('what was said so far is saved the moment the app is left, and the microphone is closed', draft.length === 1 && draft[0].transcript === 'My day is good.' && !gone.live, { draft, gone });
+  check('back in the app it says so, asks its question again and goes on by itself', s.spoken.includes('Welcome back. Let us go on.') && s.spoken.includes('Glad to hear it. What will you do tonight?'), s.spoken);
+  check('the answer that arrived late is never said and changes nothing', !s.spoken.includes('This late answer must never be said.'), s.spoken);
+  check('the answer said again is counted once: one session, one answer in it', all === 2 && drives.length === 1 && drives[0].drive.turns === 1 && drives[0].transcript === 'My day is very good.', { all, drives });
+  check('the microphone hears nothing while anything is played', log.heardWhileTalking === 0, log.heardWhileTalking);
+  check('no page errors', !s.errs.length, s.errs);
+  await s.ctx.close();
+}
+
+async function endThinking(browser) {
+  console.log('\nEnd tapped while the coach is thinking, and asking for the mistake cards in a conversation');
+  const s = await open(browser, { mode: 'daily', answers: ['My day is good so far.'], coach: [{ reply: 'Too late.', delay: 9000 }] });
+  await s.p.getByText('Start the drive').click();
+  await ride(s, 40000, { until: 'Thinking...' });
+  await s.p.getByRole('button', { name: 'End the drive' }).click();
+  await s.p.waitForTimeout(2500);
+  const end = await text(s.p);
+  const drives = await savedDrives(s.p);
+  const mic = await s.p.evaluate(() => window.__mic());
+  check('End stops at once, and the answer just given is in the saved drive', end.includes('Your drive') && drives.length === 1 && drives[0].transcript === 'My day is good so far.' && drives[0].drive.turns === 1 && !mic.live, { end: end.slice(0, 200), drives, mic });
+  check('the summary is asked for once', s.wraps === 1, s.wraps);
+  check('no page errors', !s.errs.length, s.errs);
+  await s.ctx.close();
+
+  const c = await open(browser, { mode: 'daily', answers: ['Can we do my mistake cards instead?', 'We were playing football.', 'Yesterday I went to school.'], coach: [{ reply: 'Sure, here are your cards.', intent: 'mode', mode: 'cards' }] });
+  await c.p.getByText('Start the drive').click();
+  const r = await ride(c, 120000);
+  await c.p.waitForTimeout(1500);
+  const done = await text(c.p);
+  const cd = await savedDrives(c.p);
+  const skills = await stored(c.p);
+  check('asked for in their own words, the mistake cards take over and run to the end with no AI', c.turns.length === 1 && done.includes('2 of 2 said right') && skills.every((k) => k.right === 1), { turns: c.turns.length, done: done.slice(0, 300), skills });
+  check('the conversation before the cards is saved under its own kind of drive', cd.length === 1 && cd[0].drive.mode === 'daily', cd);
+  check('the screen never asked for a tap', !r.seen.has('Paused') && !r.seen.has('Tap the'), [...r.seen]);
+  check('no page errors', !c.errs.length, c.errs);
+  await c.ctx.close();
 }
 
 async function looks(browser) {
@@ -407,7 +462,8 @@ server.listen(0, async () => {
   await Promise.all([run(iphone, b), run(noTap, b)]);
   await run(leaving, b);
   await Promise.all([run(talk, b), run(menu, b)]);
-  await run(trouble, b);
+  await Promise.all([run(trouble, b), run(away, b)]);
+  await run(endThinking, b);
   await run(looks, b);
   await b.close();
   b = await launch(SILENT);

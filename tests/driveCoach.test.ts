@@ -53,9 +53,9 @@ test('a sentence asked for again counts as right only when the right words are r
 test('the goodbye says only what happened: the minutes, what was fixed, one thing to remember', () => {
   const plain = driveGoodbye(note(), 'en').join(' ');
   assert.match(plain, /7 minutes/);
-  assert.doesNotMatch(plain, /fixed|remember/i);
+  assert.doesNotMatch(plain, /corrected|remember/i);
   const fixed = driveGoodbye(note({ corrections: [{ said: 'I didn\'t went', better: 'I didn\'t go', why: '', weight: 'repeat', fixed: true }, { said: 'in Monday', better: 'on Monday', why: '', weight: 'recast' }, { said: 'a apple', better: 'an apple', why: '', weight: 'later' }] }), 'en').join(' ');
-  assert.match(fixed, /fixed one of your mistakes/);
+  assert.match(fixed, /said one corrected sentence again/);
   assert.match(fixed, /on Monday/);
   assert.doesNotMatch(fixed, /an apple/);
   // A slip kept for the report is never read out at the wheel.

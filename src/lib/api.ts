@@ -293,7 +293,6 @@ export type DriveTurn = {
   mode: string | null;
   correction: CoachTurn['correction'];
   weight: 'repeat' | 'recast' | 'later' | null;
-  pronunciation: CoachTurn['pronunciation'];
   /** Places in `focus` that were used right, and wrong, in the learner's last line. */
   used: number[];
   missed: number[];
@@ -301,7 +300,8 @@ export type DriveTurn = {
 };
 export function agentDrive(base: AgentBase, level: Level, body: { drive: string; focus: { label: string; wrong: string; right: string }[]; fix: string; ease: number; notes?: string; setup: ChatLine[]; history: ChatLine[] }) {
   // Shorter than a call's turn: a driver waiting in silence does not know what is happening.
-  return post<DriveTurn>('/api/agent', { mode: 'drive', ...base, level, ...body }, 25000, { retry: true });
+  // No second try here: the car screen asks the driver for the answer again, which is one call and a shorter silence.
+  return post<DriveTurn>('/api/agent', { mode: 'drive', ...base, level, ...body }, 25000);
 }
 export type Idea = { text: string; meaning: string };
 

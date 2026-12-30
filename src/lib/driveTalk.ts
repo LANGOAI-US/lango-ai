@@ -15,6 +15,8 @@ import type { Session } from './types';
 const SENT = 14;
 /** The first lines of a preparation drive that stay in view: what the meeting or the talk is. */
 const SETUP = 8;
+/** How much of an answer and of the coach's question is kept with a practice attempt in the learning profile. */
+const KEPT = 200;
 
 export type DriveBase = { target: Target; lang: string; variety?: Variety; coach: string; name?: string };
 /** One answer checked against a focus point: saved to the learning profile by the screen. */
@@ -41,6 +43,16 @@ export function createDriveTalk(base: DriveBase, level: Level, opts: { mode: Dri
   let ease = 0;
   let menuTries = 0;
   let msgs: TalkMsg[] = [];
+  // The learner's line that is still waiting for the coach's answer. It is kept at once, so ending the drive in
+  // that moment does not lose it; said again after a failed call, it takes the place of the first.
+  let pending: string | null = null;
+  // Which answer is the present one. An answer that comes back after the app was left, or after a newer one, changes nothing.
+  let token = 0;
+  // The last kind of conversation, for a drive that went on to the mistake cards.
+  let lastTalk: TalkMode = opts.mode === 'ask' || opts.mode === 'cards' ? 'daily' : opts.mode;
+  // The session this drive is saved as: one id for the whole drive, so saving it again replaces it.
+  const sid = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
+  const began = Date.now();
   // Where the present kind of drive began in `msgs`: its first lines are the setup of a preparation.
   let from = 0;
   // The sentence the coach asked them to say again, until they answer.
@@ -59,23 +71,41 @@ export function createDriveTalk(base: DriveBase, level: Level, opts: { mode: Dri
 
   function switchTo(next: DriveMode) {
     mode = next;
+    if (next !== 'cards') lastTalk = next;
     from = msgs.length;
     asked = null;
   }
 
-  /** The learner said something: the coach's next line, and what follows from it. */
-  async function answer(said: string): Promise<DriveStep> {
+  /** The app was left, or the drive ended: an answer still on its way from the coach is dropped when it arrives. */
+  const cancel = () => { token++; };
+
+  /** The mistake cards were asked for and there is none: an everyday conversation goes on instead. */
+  function fallback(): string {
+    switchTo('daily');
+    return coachSays(L.menuDefault);
+  }
+
+  /**
+   * The learner said something: the coach's next line, and what follows from it. Null when this answer was
+   * overtaken (the app was left meanwhile, or the drive ended): nothing was changed by it then.
+   */
+  async function answer(said: string): Promise<DriveStep | null> {
+    const mine_ = ++token;
     const before = [...msgs].reverse().find((m) => m.role === 'coach')?.text || '';
     const mine: Extract<TalkMsg, { role: 'me' }> = { id: id(), role: 'me', text: said };
-    const history = [...msgs, mine];
     const inMenu = mode === 'menu';
+    // The same answer said again after a call that failed: it replaces the first, so it is never counted twice.
+    if (pending) msgs = msgs.filter((m) => m.id !== pending);
+    pending = null;
+    const history = [...msgs, mine];
+    // The menu is not practice: what is said there is not part of the report.
+    if (!inMenu) { msgs = history; pending = mine.id; }
     const prep = !inMenu && PREP_MODES.includes(mode as DriveMode);
     const setup = prep ? history.slice(from, from + SETUP) : [];
     const recent = history.slice(Math.max(prep ? from + SETUP : 0, history.length - SENT));
-    // When this fails nothing was kept, so asking for the answer again does not send it twice.
     const got: DriveTurn = await agentDrive(base, level, { drive: mode, focus: focus.map((f) => ({ label: f.label, wrong: f.wrong, right: f.right })), fix, ease, notes: opts.notes, setup: lines(setup), history: lines(recent.length ? recent : [mine]) });
-    // The menu is not practice: what was said there is not part of the report.
-    if (!inMenu) msgs = [...history];
+    if (mine_ !== token) return null;
+    pending = null;
     const step: DriveStep = { say: got.reply, end: false, cards: false, slow: null, attempts: [] };
 
     if (inMenu) {
@@ -96,13 +126,12 @@ export function createDriveTalk(base: DriveBase, level: Level, opts: { mode: Dri
     if (got.correction && got.weight) {
       const c: DriveFix1 = { ...got.correction, weight: got.weight };
       corrections.push(c);
-      mine.turn = { reply: got.reply, correction: got.correction, pronunciation: got.pronunciation, phrase: null };
+      // Nothing is said about pronunciation: these words were written down by a machine in a moving car.
+      mine.turn = { reply: got.reply, correction: got.correction, pronunciation: null, phrase: null };
       if (got.weight === 'repeat') asked = c;
-    } else if (got.pronunciation) {
-      mine.turn = { reply: got.reply, correction: null, pronunciation: got.pronunciation, phrase: null };
     }
-    for (const i of got.used) if (focus[i]) { focus[i].used++; step.attempts.push({ skillId: focus[i].skillId, ok: true, prompt: before, answer: said }); }
-    for (const i of got.missed) if (focus[i]) { focus[i].missed++; step.attempts.push({ skillId: focus[i].skillId, ok: false, prompt: before, answer: said }); }
+    for (const i of got.used) if (focus[i]) { focus[i].used++; step.attempts.push({ skillId: focus[i].skillId, ok: true, prompt: before.slice(0, KEPT), answer: said.slice(0, KEPT) }); }
+    for (const i of got.missed) if (focus[i]) { focus[i].missed++; step.attempts.push({ skillId: focus[i].skillId, ok: false, prompt: before.slice(0, KEPT), answer: said.slice(0, KEPT) }); }
 
     switch (got.intent) {
       case 'end': step.end = true; break;
@@ -125,12 +154,14 @@ export function createDriveTalk(base: DriveBase, level: Level, opts: { mode: Dri
   }
 
   const turns = () => msgs.filter((m) => m.role === 'me').length;
-  /** The kind of drive that was really practised (the last one, when it was changed on the way). */
-  const kind = (): DriveMode => (mode === 'menu' ? 'daily' : mode);
+  /** The kind of conversation that was practised (the last one, when it was changed on the way). */
+  const kind = (): TalkMode => lastTalk;
 
+  /** What happened in the drive up to now. Counted from the same lines the session is made of. */
   function note(spokeSec: number, totalSec: number, ended?: DriveNote['ended']): DriveNote {
     return {
       mode: kind(),
+      fix,
       spokeSec: Math.round(spokeSec),
       totalSec: Math.round(totalSec),
       turns: turns(),
@@ -141,16 +172,19 @@ export function createDriveTalk(base: DriveBase, level: Level, opts: { mode: Dri
   }
 
   /**
-   * The finished drive as a session. The summary is asked from the coach once; when that cannot be had (no
-   * connection at the end of a drive), the session is saved all the same with what was counted on the phone.
+   * The drive as a session, from what is on the phone right now. With no summary from the coach it carries the
+   * phone's own counts; the same session (same id) is written again when the summary arrives.
    */
-  async function session(n: DriveNote, savedLevel: Level | null): Promise<{ session: Session; wrap: Wrap | null }> {
-    let wrap: Wrap | null = null;
-    try { wrap = await agentWrap(base, level, lines(msgs.slice(-24))); } catch {}
+  function snapshot(n: DriveNote, savedLevel: Level | null, wrap: Wrap | null = null): Session {
     const s = talkSession(msgs, wrap || { summary: '', wins: [], next: [], practice: [] }, savedLevel, base.target, base.variety, n.spokeSec);
-    return { session: { ...s, drive: n }, wrap };
+    return { ...s, id: sid, createdAt: began, drive: n };
   }
 
-  return { open, answer, turns, kind, note, session, last: () => [...msgs].reverse().find((m) => m.role === 'coach')?.text || '', mode: () => mode as DriveMode | 'menu', fix: () => fix, talkMode: (): TalkMode | null => (mode === 'menu' || mode === 'cards' ? null : mode) };
+  /** The coach's summary of the drive, asked for once at its end. Null when it cannot be had. */
+  async function summary(): Promise<Wrap | null> {
+    try { return await agentWrap(base, level, lines(msgs.slice(-24))); } catch { return null; }
+  }
+
+  return { open, answer, cancel, fallback, turns, kind, note, snapshot, summary, last: () => [...msgs].reverse().find((m) => m.role === 'coach')?.text || '', mode: () => mode as DriveMode | 'menu', fix: () => fix, talkMode: (): TalkMode | null => (mode === 'menu' || mode === 'cards' ? null : mode) };
 }
 export type DriveTalk = ReturnType<typeof createDriveTalk>;

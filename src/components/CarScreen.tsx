@@ -29,7 +29,7 @@ import { hear, newTurn, openCallMeter, restCallMeter, spoke, wakeCallMeter } fro
 import { CAR_LINES, CAR_TRIES, carDeck, carJudge, carLang, carMinutes, heardCommand, type CarCard } from '@/lib/carScript';
 import { playClip, stopClip, useClip } from '@/lib/clips';
 import { ensureAiConsent } from '@/lib/consent';
-import { DRIVE_FIXES, DRIVE_LINES, DRIVE_MAX_MS, DRIVE_MODES, PREP_MODES, answerMaxSec, answerQuietMs, compareDrives, driveFocus, driveGoodbye, driveLang, isDriveMode, type DriveFix, type DriveMode, type DriveNote } from '@/lib/driveCoach';
+import { DRIVE_FIXES, DRIVE_LINES, DRIVE_MAX_MS, DRIVE_MODES, PREP_MODES, answerBlindMs, answerMaxSec, answerQuietMs, compareDrives, driveFocus, driveGoodbye, driveLang, isDriveMode, type DriveFix, type DriveMode, type DriveNote } from '@/lib/driveCoach';
 import { createDriveTalk, type DriveTalk } from '@/lib/driveTalk';
 import { dirIcon, getNative, ltr } from '@/lib/i18n';
 import { useMicHold } from '@/lib/liveCoach';
@@ -47,8 +47,6 @@ import { useT } from '@/lib/useT';
 import { preloadSpeech, speakAndWait, stopSpeaking } from '@/lib/voice';
 import { checkFix } from '@/lib/words';
 
-/** With no loudness from the phone, the end of an answer cannot be noticed: the take then ends after this long. */
-const BLIND_MS = 8000;
 /** The learner's own recording is played only from a take this short (seconds). */
 const OWN_MAX_SEC = 90;
 /** Back in the app within this long, the drive goes on by itself. After longer it has ended. */
@@ -105,7 +103,7 @@ export default function CarScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { t } = useT();
-  const { profile, patchProfile, learning, sessions, recordSkill, addSession } = useStore();
+  const { profile, patchProfile, learning, sessions, recordSkill, addSession, updateSession } = useStore();
   const { target, variety } = usePracticeLanguage();
   const L = CAR_LINES[carLang(target)];
   const D = DRIVE_LINES[driveLang(target)];
@@ -134,6 +132,10 @@ export default function CarScreen() {
   // Why a conversation drive ended, when it was not the learner who ended it. And whether it was saved: once only.
   const endWhy = useRef<DriveNote['ended']>(undefined);
   const kept = useRef(false);
+  // The session of this drive was written once already (when the app was left): the next write replaces it.
+  const drafted = useRef(false);
+  // The answer under way ended by going quiet, so its last moments were silence and not speech.
+  const endedQuiet = useRef(false);
   // The cards of this drive, fixed when it starts: answering one must not reorder the rest.
   const [now] = useState(() => Date.now());
   const ready = useMemo(() => carDeck(learning, target, now, BY), [learning, target, now]);
@@ -304,6 +306,7 @@ export default function CarScreen() {
       spokeSec.current = 0;
       endWhy.current = undefined;
       kept.current = false;
+      drafted.current = false;
       talk.current = null;
       setReport(null);
       setElapsed(0);
@@ -337,7 +340,7 @@ export default function CarScreen() {
 
   /** The mistake cards, asked for in the middle of a conversation. With no card to ask, the conversation goes on. */
   async function beginCards(g: number) {
-    if (!cards.current.length) { setMode('daily'); await say(D.menuDefault, g); if (same(g)) yourTurn(g); return; }
+    if (!cards.current.length) { const line = talk.current!.fallback(); setMode('daily'); await say(line, g); if (same(g)) yourTurn(g); return; }
     setMode('cards');
     await say(L.intro(''), g);
     await present(0, g);
@@ -360,6 +363,8 @@ export default function CarScreen() {
       endWhy.current = 'trouble';
       return giveUp(g, D.endTrouble, e instanceof FriendlyError ? e.message : t('Lango could not answer, so the drive ended.'));
     }
+    // Overtaken (the app was left, or the drive ended, before the coach answered): it changed nothing.
+    if (!step) return;
     // What was learned is saved even when the app was left in this moment.
     for (const a of step.attempts) {
       if (data.current.learning.skills.some((x) => x.id === a.skillId)) recordSkill(a.skillId, { id: newId(), at: Date.now(), via: 'voice', ok: a.ok, prompt: a.prompt, answer: a.answer, audio: null });
@@ -386,17 +391,37 @@ export default function CarScreen() {
     if (same(g)) finish();
   }
 
-  /** The conversation is saved as a session, once, however the drive ended. With no answer in it there is nothing to save. */
+  /**
+   * The conversation is written to the learner's history from what is on the phone, at once. It is the same
+   * session each time (one id for the drive), so writing it again replaces it and nothing is counted twice.
+   * With no answer in it there is nothing to save.
+   */
+  function saveNow(): { session: Session; note: DriveNote } | null {
+    const tk = talk.current;
+    if (!tk || !tk.turns()) return null;
+    const n = noteNow();
+    const session = tk.snapshot(n, savedLevel ? level : null);
+    const done = drafted.current ? updateSession(session.id, session) : addSession(session);
+    drafted.current = true;
+    done.catch(() => { if (live.current) setError(t('This drive could not be saved on this phone.')); });
+    return { session, note: n };
+  }
+
+  /** The end of a conversation drive: it is saved first, then the coach's summary is asked for once and added to it. */
   function keep() {
     const tk = talk.current;
-    if (!tk || kept.current || !tk.turns()) return;
+    if (!tk || kept.current) return;
     kept.current = true;
-    const n = noteNow();
-    setSaving(true);
-    tk.session(n, savedLevel ? level : null).then(async ({ session, wrap }) => {
-      await addSession(session);
-      if (live.current) setReport({ session, wrap, note: n });
-    }).catch(() => {}).finally(() => { if (live.current) setSaving(false); });
+    tk.cancel();
+    const now = saveNow();
+    if (!now) return;
+    if (live.current) { setReport({ ...now, wrap: null }); setSaving(true); }
+    tk.summary().then((wrap) => {
+      if (!wrap) return;
+      const session = tk.snapshot(now.note, savedLevel ? level : null, wrap);
+      updateSession(session.id, session).catch(() => {});
+      if (live.current) setReport({ session, wrap, note: now.note });
+    }).finally(() => { if (live.current) setSaving(false); });
   }
 
   /** The learner's turn: the microphone opens a moment after the coach stops talking. */
@@ -478,7 +503,9 @@ export default function CarScreen() {
       if (countWords(said) < 1) { then = () => missed(g); break run; }
       quietRow.current = 0;
       if (talking()) {
-        spokeSec.current += take.duration;
+        // The silence that ended the answer is not speaking time.
+        const tail = endedQuiet.current ? (answerQuietMs(kindNow.current === 'menu' ? 'daily' : kindNow.current) || 0) / 1000 : 0;
+        spokeSec.current += Math.max(0.5, take.duration - tail);
         // "Stop" is followed at once, on the phone. Everything else they ask for is understood by the coach.
         if (heardCommand(said, target) === 'stop') then = () => endTalk(g);
         else then = () => converse(g, said);
@@ -584,12 +611,14 @@ export default function CarScreen() {
     let peak = 0;
     let gone = 0;
     let blind = 0;
+    const blindMs = answerBlindMs(kindNow.current === 'menu' ? 'daily' : kindNow.current);
+    endedQuiet.current = false;
     onlyNoise.current = false;
     const own = openCallMeter(mic.recorder);
     const id = setInterval(() => {
       // A phone that reports no loudness cannot show whether anything was said. So that nothing has to be
       // tapped at the wheel, the take then ends after a fixed time and is written down to find out.
-      const dark = () => { if (++blind >= 15 && Date.now() - began >= BLIND_MS) { clearInterval(id); doneRef.current(); } };
+      const dark = () => { if (++blind >= 15 && Date.now() - began >= blindMs) { clearInterval(id); doneRef.current(); } };
       let st;
       try { st = mic.recorder.getStatus(); } catch { dark(); return; }
       if (ownRecorder) {
@@ -605,7 +634,7 @@ export default function CarScreen() {
       peak = Math.max(peak, lv);
       const heardNow = hear(turnState, lv, Date.now());
       onlyNoise.current = !spoke(turnState);
-      if (heardNow === 'done') { clearInterval(id); doneRef.current(); }
+      if (heardNow === 'done') { clearInterval(id); endedQuiet.current = true; doneRef.current(); }
       // Nothing like a voice for a long while: the microphone is closed and nothing is sent. With a faint
       // sound, which may be a quiet voice over the road, it stays on until the time limit.
       else if (heardNow === 'nothing' && peak < 0.14) { clearInterval(id); micOffRef.current(); }
@@ -652,7 +681,7 @@ export default function CarScreen() {
   // The length of a conversation drive, once a second. And whether the phone has a connection (web tells us).
   useEffect(() => {
     if (phase !== 'drive') return;
-    const id = setInterval(() => { if (kindNow.current !== 'cards') setElapsed(Math.floor((Date.now() - startedAt.current) / 1000)); }, 1000);
+    const id = setInterval(() => { if (kindNow.current !== 'cards' && !away.current) setElapsed(Math.floor((Date.now() - startedAt.current) / 1000)); }, 1000);
     return () => clearInterval(id);
   }, [phase]);
   useEffect(() => {
@@ -676,6 +705,9 @@ export default function CarScreen() {
       away.current = true;
       gen.current++;
       lock.current = false;
+      // A phone may never show this page again: what was said so far is saved now, and an answer on its way is dropped.
+      talk.current?.cancel();
+      if (!kept.current) saveNow();
       stopSpeaking();
       stopClip();
       mic.cancel();
@@ -703,22 +735,18 @@ export default function CarScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [seconds, listening]);
 
-  if (phase === 'done' && (report || saving || (talk.current && !results.length))) {
+  if (phase === 'done' && (report || (talk.current && !results.length))) {
     return (
       <View style={[styles.fill, { backgroundColor: colors.bg }]}>
         <ScrollView contentContainerStyle={{ padding: 20, paddingTop: insets.top + 16, paddingBottom: insets.bottom + 28 }} showsVerticalScrollIndicator={false}>
           <View style={styles.page}>
             <T w="extrabold" size={26} style={{ lineHeight: 34 }} accessibilityRole="header">{t('Your drive')}</T>
             {error ? <T size={13} color={colors.grammar} style={{ marginTop: 8 }}>{error}</T> : null}
-            {report ? <DriveReport report={report} sessions={sessions} target={target} /> : saving ? (
-              <View style={{ alignItems: 'center', paddingVertical: 40, gap: 12 }}>
-                <ActivityIndicator color={colors.brand} />
-                <T size={14} color={colors.inkSoft}>{t('Making your report...')}</T>
-              </View>
-            ) : <T size={14} color={colors.inkSoft} style={{ marginTop: 6 }}>{t('Nothing was said in this drive, so there is no report.')}</T>}
+            {results.length ? <T w="semibold" size={14} style={{ marginTop: 6 }}>{t('Mistake cards')}: {t('{right} of {n} said right', { right: results.filter((r) => r.outcome === 'right').length, n: results.length })}</T> : null}
+            {report ? <DriveReport report={report} sessions={sessions} target={target} writing={saving} /> : <T size={14} color={colors.inkSoft} style={{ marginTop: 6 }}>{t('Lango heard no answer in this drive, so there is no report.')}</T>}
             {report ? <Button label={t('Open the full report')} icon="arrow-forward" onPress={() => router.replace(`/session/${report.session.id}`)} style={{ marginTop: 18 }} /> : null}
             <Button label={t('Open Practice')} variant={report ? 'secondary' : 'primary'} onPress={() => router.replace('/learn')} style={{ marginTop: 8 }} />
-            {!saving ? <Button label={t('Another drive')} variant="secondary" onPress={() => { stopClip(); setError(''); talk.current = null; setReport(null); setPhase('hello'); }} style={{ marginTop: 8 }} /> : null}
+            <Button label={t('Another drive')} variant="secondary" onPress={() => { stopClip(); setError(''); talk.current = null; setReport(null); setPhase('hello'); }} style={{ marginTop: 8 }} />
           </View>
         </ScrollView>
       </View>
@@ -943,7 +971,7 @@ export default function CarScreen() {
 }
 
 /** What a conversation drive left behind, for when the car is parked. Every number is from this drive or from saved ones. */
-function DriveReport({ report, sessions, target }: { report: Report; sessions: Session[]; target: string }) {
+function DriveReport({ report, sessions, target, writing }: { report: Report; sessions: Session[]; target: string; writing: boolean }) {
   const { t } = useT();
   const { session: s, wrap, note } = report;
   const cmp = useMemo(() => compareDrives(s, sessions, target), [s, sessions, target]);
@@ -957,12 +985,14 @@ function DriveReport({ report, sessions, target }: { report: Report; sessions: S
       <T size={14} color={colors.inkSoft} style={{ marginTop: 2 }}>{t(MODE_UI[note.mode].name)} · {t('{n} min', { n: Math.max(1, Math.round(note.totalSec / 60)) })}</T>
       {why ? <T size={13} color={colors.inkSoft} style={{ marginTop: 4 }}>{why}</T> : null}
       <View style={styles.stats}>
-        <Stat n={clock(note.spokeSec)} label={t('You spoke')} />
+        <Stat n={clock(note.spokeSec)} label={t('Your answers')} />
         <Stat n={String(s.wordCount)} label={t('Words')} />
         <Stat n={String(note.turns)} label={t('Answers')} />
         <Stat n={String(fillers)} label={t('Filler words')} />
       </View>
-      {wrap?.summary ? <T size={14} style={{ marginTop: 14, lineHeight: 21 }} content>{wrap.summary}</T> : !wrap ? <T size={13} color={colors.inkSoft} style={{ marginTop: 14 }}>{t('The coach could not write a summary (no connection), but the drive is saved.')}</T> : null}
+      {wrap?.summary ? <T size={14} style={{ marginTop: 14, lineHeight: 21 }} content>{wrap.summary}</T> : writing ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 14 }}><ActivityIndicator size="small" color={colors.brand} /><T size={13} color={colors.inkSoft}>{t('The drive is saved. The coach is writing its summary...')}</T></View>
+      ) : !wrap ? <T size={13} color={colors.inkSoft} style={{ marginTop: 14 }}>{t('The coach could not write a summary (no connection), but the drive is saved.')}</T> : null}
       {wrap?.wins.length ? (
         <View style={styles.row}>
           <T w="bold" size={12} color={colors.inkFaint}>{t('WHAT WENT WELL')}</T>
@@ -1065,7 +1095,7 @@ const styles = StyleSheet.create({
   mode: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: radius.md, paddingHorizontal: 12, paddingVertical: 9, borderWidth: 1.5, borderColor: 'transparent', minHeight: 52 },
   modeOn: { backgroundColor: 'rgba(255,255,255,0.16)', borderColor: colors.white },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 40, paddingHorizontal: 14, borderRadius: radius.pill, backgroundColor: 'rgba(255,255,255,0.1)', borderWidth: 1.5, borderColor: 'transparent' },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingHorizontal: 14, borderRadius: radius.pill, backgroundColor: 'rgba(255,255,255,0.1)', borderWidth: 1.5, borderColor: 'transparent' },
   chipOn: { backgroundColor: 'rgba(255,255,255,0.2)', borderColor: colors.white },
   notes: { marginTop: 8, minHeight: 84, borderRadius: radius.md, backgroundColor: 'rgba(255,255,255,0.1)', color: colors.white, padding: 12, fontSize: 14, textAlignVertical: 'top' },
   offline: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'center', marginTop: 10, paddingHorizontal: 12, paddingVertical: 5, borderRadius: radius.pill, backgroundColor: 'rgba(168,32,31,0.85)' },

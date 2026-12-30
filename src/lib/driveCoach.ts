@@ -25,6 +25,11 @@ export type DriveSettings = { mode?: DriveMode | 'ask'; fix?: DriveFix };
 export const DRIVE_MAX_MS = 20 * 60 * 1000;
 /** The longest one answer may be, in seconds. A presentation opening is asked for "in about a minute". */
 export const answerMaxSec = (mode: DriveMode) => (mode === 'cards' ? 15 : mode === 'presentation' || mode === 'fluency' ? 75 : 45);
+/**
+ * On a phone that reports no loudness the end of an answer cannot be noticed, so the take ends after this long
+ * and is written down. A conversation gets more than one sentence said back does, so it is not cut short.
+ */
+export const answerBlindMs = (mode: DriveMode) => (mode === 'cards' ? 8000 : mode === 'presentation' || mode === 'fluency' ? 45000 : 20000);
 /** How long a silence ends an answer, in milliseconds: a conversation needs more patience than saying one sentence back. */
 export const answerQuietMs = (mode: DriveMode) => (mode === 'cards' ? undefined : mode === 'presentation' || mode === 'fluency' ? 3200 : 2600);
 
@@ -92,7 +97,7 @@ export const DRIVE_LINES: Record<DriveLang, Lines> = {
     back: 'Welcome back. Let us go on.',
     timeUp: 'That is twenty minutes, so we stop here for today.',
     bye: (m) => (m >= 2 ? `We talked for ${m} minutes. Well done.` : 'Well done.'),
-    fixed: (n) => (n === 1 ? 'You fixed one of your mistakes yourself.' : `You fixed ${n} of your mistakes yourself.`),
+    fixed: (n) => (n === 1 ? 'You said one corrected sentence again, and got it right.' : `You said ${n} corrected sentences again, and got them right.`),
     remember: (w, r) => `One thing to remember. Say: ${r}. Not: ${w}.`,
     report: 'Your report is in Lango for when you park. Drive safely.',
   },
@@ -116,7 +121,7 @@ export const DRIVE_LINES: Record<DriveLang, Lines> = {
     back: 'أهلاً بعودتك. لنكمل.',
     timeUp: 'مرت عشرون دقيقة، لذلك نتوقف هنا اليوم.',
     bye: (m) => (m >= 2 ? `تحدثنا ${m} دقائق. أحسنت.` : 'أحسنت.'),
-    fixed: (n) => (n === 1 ? 'صححت خطأً واحداً من أخطائك بنفسك.' : `صححت ${n} من أخطائك بنفسك.`),
+    fixed: (n) => (n === 1 ? 'أعدت جملة مصححة واحدة، وقلتها صحيحة.' : `أعدت ${n} جمل مصححة، وقلتها صحيحة.`),
     remember: (w, r) => `شيء واحد لتتذكره. قل: ${r}. وليس: ${w}.`,
     report: 'تقريرك في لانجو لتقرأه عندما تتوقف. قيادة آمنة.',
   },
@@ -140,7 +145,7 @@ export const DRIVE_LINES: Record<DriveLang, Lines> = {
     back: 'Te revoilà. On continue.',
     timeUp: "Ça fait vingt minutes, alors on s'arrête là pour aujourd'hui.",
     bye: (m) => (m >= 2 ? `On a parlé ${m} minutes. Bravo.` : 'Bravo.'),
-    fixed: (n) => (n === 1 ? 'Tu as corrigé toi-même une de tes erreurs.' : `Tu as corrigé toi-même ${n} de tes erreurs.`),
+    fixed: (n) => (n === 1 ? 'Tu as redit une phrase corrigée, et elle était juste.' : `Tu as redit ${n} phrases corrigées, et elles étaient justes.`),
     remember: (w, r) => `Une chose à retenir. Dis : ${r}. Et non : ${w}.`,
     report: 'Ton bilan est dans Lango pour quand tu seras garé. Bonne route.',
   },
@@ -164,7 +169,7 @@ export const DRIVE_LINES: Record<DriveLang, Lines> = {
     back: 'Bienvenido de nuevo. Seguimos.',
     timeUp: 'Ya son veinte minutos, así que paramos aquí por hoy.',
     bye: (m) => (m >= 2 ? `Hemos hablado ${m} minutos. Muy bien.` : 'Muy bien.'),
-    fixed: (n) => (n === 1 ? 'Has corregido tú mismo uno de tus errores.' : `Has corregido tú mismo ${n} de tus errores.`),
+    fixed: (n) => (n === 1 ? 'Repetiste una frase corregida, y te salió bien.' : `Repetiste ${n} frases corregidas, y te salieron bien.`),
     remember: (w, r) => `Una cosa para recordar. Di: ${r}. Y no: ${w}.`,
     report: 'Tu informe está en Lango para cuando aparques. Buen viaje.',
   },
@@ -188,7 +193,7 @@ export const DRIVE_LINES: Record<DriveLang, Lines> = {
     back: 'Willkommen zurück. Wir machen weiter.',
     timeUp: 'Das waren zwanzig Minuten, deshalb hören wir für heute hier auf.',
     bye: (m) => (m >= 2 ? `Wir haben ${m} Minuten gesprochen. Gut gemacht.` : 'Gut gemacht.'),
-    fixed: (n) => (n === 1 ? 'Du hast einen deiner Fehler selbst korrigiert.' : `Du hast ${n} deiner Fehler selbst korrigiert.`),
+    fixed: (n) => (n === 1 ? 'Du hast einen korrigierten Satz noch einmal gesagt, und er war richtig.' : `Du hast ${n} korrigierte Sätze noch einmal gesagt, und sie waren richtig.`),
     remember: (w, r) => `Eine Sache zum Merken. Sag: ${r}. Und nicht: ${w}.`,
     report: 'Dein Bericht ist in Lango, wenn du parkst. Gute Fahrt.',
   },
@@ -202,7 +207,9 @@ export type DriveFix1 = { said: string; better: string; why: string; issue?: str
 /** What a drive leaves behind, kept inside its session. Every field is from what really happened in it. */
 export type DriveNote = {
   mode: DriveMode;
-  /** Seconds the learner was really talking (the lengths of their answers). */
+  /** How much was corrected out loud. Optional: the first drives saved have none. */
+  fix?: DriveFix;
+  /** Seconds of the learner's answers, without the silence that ended each one. */
   spokeSec: number;
   /** Seconds from Start to the end. */
   totalSec: number;
