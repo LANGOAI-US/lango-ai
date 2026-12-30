@@ -293,6 +293,13 @@ export function agentLevel(base: AgentBase, turns: { q: string; a: string }[]) {
 export function agentChat(base: AgentBase, level: Level, history: ChatLine[]) {
   return post<CoachTurn>('/api/agent', { mode: 'chat', ...base, level, history }, 58000, { retry: true });
 }
+/**
+ * The parts of the learner's mirror cartoon from one photo they chose (a small JPEG data URL). The server keeps
+ * nothing; only the parts come back. `face` false: no clear face in the photo.
+ */
+export function mirrorLook(image: string) {
+  return post<{ look: import('./look').LookHint | null; face: boolean }>('/api/agent', { mode: 'mirror-look', image }, 45000);
+}
 /** The first line of a rehearsed meeting, said by the coach in its role. Sends no words of the learner. */
 export function agentScene(base: AgentBase & { scene: string }, level: Level) {
   return post<{ reply: string }>('/api/agent', { mode: 'scene', ...base, level }, 40000, { retry: true }).then((r) => r.reply);

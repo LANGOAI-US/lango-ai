@@ -3,7 +3,7 @@
 // they listen and look up when they think, and the mouth follows the real audio of the line being said
 // (speechClock). It is a cartoon of an AI role, never a picture of a real person.
 // Everything except the mouth runs on the native thread on phones. With reduced motion on, only the mouth moves.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, useId } from 'react';
 import { Animated, Easing, Platform, StyleSheet, View } from 'react-native';
 import Svg, { Circle, Defs, Ellipse, G, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { speechClock } from '@/lib/voice';
@@ -20,9 +20,9 @@ export type CallMood = 'idle' | 'speaking' | 'listening' | 'thinking';
 // The drawing is 240 x 280; overlays (eyes, brows, mouth) are placed in the same units.
 const W = 240;
 const H = 280;
-const SKIN = ['#FBDCC4', '#F1C6A2', '#D9A27A', '#B07A52', '#7C4F33'];
+export const SKIN = ['#FBDCC4', '#F1C6A2', '#D9A27A', '#B07A52', '#7C4F33'];
 const SKIN_SHADE = ['#EDBFA3', '#DDA982', '#BE865F', '#93603D', '#5F3A24'];
-const HAIR_FILL: Record<Look['hairColor'], [string, string]> = {
+export const HAIR_FILL: Record<Look['hairColor'], [string, string]> = {
   black: ['#2B2833', '#15131A'], brown: ['#6B4630', '#43291A'], blond: ['#E5C27C', '#C39A4E'],
   red: ['#C8633A', '#96421F'], grey: ['#A9ABB5', '#7F818C'], white: ['#F1F1F5', '#CFCFD9'],
 };
@@ -137,7 +137,10 @@ export function CallCharacter({ look, gender, mood = 'idle', line, lineKey, size
   const [hairA, hairB] = scarf ? SCARF : HAIR_FILL[look.hairColor];
   const browColor = scarf || look.hair === 'bald' ? '#3D2E28' : look.hairColor === 'blond' ? '#A9823F' : look.hairColor === 'white' ? '#B9BAC4' : hairB;
   const [clothA, clothB] = OUTFIT_FILL[look.outfit];
-  const id = `cc${look.skin}${look.hairColor}${look.hair}${look.outfit}`;
+  // Unique for each drawing: two drawings of the same look (the mirror's builder kept behind its call, or the small
+  // and large face on one call) must not share gradient ids, or a hidden copy's gradients leave the visible one blank.
+  const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
+  const id = `cc${uid}${look.skin}${look.hairColor}${look.hair}${look.outfit}`;
   const browTilt = look.mood === 'serious' ? 9 : look.mood === 'friendly' ? -6 : 0;
   const smile = look.mood === 'friendly' ? 'M103 147 Q120 163 137 147' : look.mood === 'serious' ? 'M106 153 Q120 150 134 153' : 'M105 150 Q120 157 135 150';
 

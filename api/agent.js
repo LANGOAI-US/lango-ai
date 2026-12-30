@@ -10,6 +10,7 @@ import { cors, readBody, sendBad, send, trace } from './_lib/util.js';
 import { chatJSON } from './_lib/llm.js';
 import { LANG_NAMES, VARIETIES } from './_lib/prompts.js';
 import { overLimit } from './_lib/rateLimit.js';
+import { partsFromPhoto } from './_lib/vision.js';
 
 const TARGETS = ['en', 'ar', 'fr', 'es', 'de'];
 const LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
@@ -344,6 +345,24 @@ export default async function handler(req, res) {
       .map((m) => ({ role: m?.role === 'me' ? 'me' : 'coach', text: cut(m?.text, 1000) }))
       .filter((m) => m.text)
       .slice(-40);
+
+    // The learner's mirror: the parts of their cartoon from one photo they chose to send. The photo is not
+    // stored or logged; only the parts come back (src/lib/look.ts draws them).
+    if (body.mode === 'mirror-look') {
+      const image = typeof body.image === 'string' ? body.image : '';
+      if (!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(image) || image.length > 700000) {
+        return send(res, 400, { error: 'That photo could not be read. Try another one.', code: 'bad_image' });
+      }
+      try {
+        const { parts, face } = await partsFromPhoto(image);
+        if (!face) return send(res, 200, { look: null, face: false });
+        const look = lookOf({ ...parts, skin: Number(parts.skin) });
+        return send(res, 200, { look, face: true });
+      } catch (e) {
+        console.error('mirror look failed', e?.code || e?.message);
+        return send(res, 502, { error: 'Your mirror could not be made from the photo right now. You can choose its look yourself.', code: e?.code || 'vision' });
+      }
+    }
 
     if (body.mode === 'level') {
       const turns = (Array.isArray(body.turns) ? body.turns : []).slice(0, QUESTIONS)
