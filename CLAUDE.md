@@ -110,6 +110,11 @@ heard one after the other. A new practice screen follows this pattern instead of
 - `src/app/(tabs)/learn.tsx`: the Practice tab. `src/app/(tabs)/practice.tsx` is the Record screen (its URL stays `/practice`).
 - `src/app/skill.tsx`, `src/app/records.tsx`, `src/app/progress.tsx`: one target, the learning records, before and after.
 - `docs/MOBILE_PERFORMANCE.md`: measured baseline, budgets, how to measure.
+- `desktop/`: the laptop app, a frame (Electron) around the web app with its own `package.json`; nothing in it is part
+  of the phone or web bundle. It notices a call from "another app opened the microphone" and only asks: the Live Coach
+  rules above hold there too (off until a tap, the small window and the menu bar dot are the sign and cannot be closed
+  while it is on). `src/components/DesktopBridge.tsx` is the page's side. After any change to it, run
+  `xvfb-run -a node scripts/e2e/desktop.cjs <dir>` and `npm test` inside `desktop/`. See `desktop/README.md`.
 - `src/components/TourPopup.tsx`, `src/lib/tourCaptions.ts`, `public/lango-intro*`: the intro video shown once on first
   launch, with captions in the app language. `scripts/video/` is how the video is made. The video may only show
   what the app really does: recording starts with a tap and is never described as automatic or always listening.

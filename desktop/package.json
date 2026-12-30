@@ -1,0 +1,35 @@
+{
+  "name": "lango-desktop",
+  "productName": "Lango AI",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Lango AI for the laptop: stays in the menu bar and takes the Live Coach into calls.",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "helper": "swiftc -O native/mic-users.swift -o native/mic-users",
+    "test": "node --test \"test/*.test.js\"",
+    "dist": "npm run helper && electron-builder --mac"
+  },
+  "devDependencies": {
+    "electron": "45.8.3",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "com.langoai.desktop",
+    "productName": "Lango AI",
+    "files": ["main.js", "preload.js", "widget-preload.js", "widget.html", "widget.js", "offline.html", "detect.js", "words.js", "assets/**"],
+    "extraResources": [{ "from": "native/mic-users", "to": "mic-users" }],
+    "mac": {
+      "category": "public.app-category.education",
+      "icon": "assets/icon.png",
+      "target": ["dmg"],
+      "hardenedRuntime": true,
+      "entitlements": "entitlements.mac.plist",
+      "entitlementsInherit": "entitlements.mac.plist",
+      "extendInfo": {
+        "NSMicrophoneUsageDescription": "Lango AI listens through your microphone, only after you turn the Live Coach on, to coach how you speak."
+      }
+    }
+  }
+}
