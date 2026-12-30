@@ -5,6 +5,7 @@ import { requireOptionalNativeModule, useEvent } from 'expo';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
+import { LinearGradient } from 'expo-linear-gradient';
 import { T, tap } from '@/components/ui';
 import { shareUrl, tourUrl } from '@/lib/share';
 import { TOUR_CAPTIONS, captionAt } from '@/lib/tourCaptions';
@@ -241,59 +242,70 @@ function PlayerArea({ uri, poster, w, h, wide, short, compact }: AreaProps) {
   );
 }
 
-/** The tour on a phone held upright: the video as large as the screen allows, like a story. */
+/**
+ * The tour on a phone held upright: the video fills the screen, like a story, and the controls float
+ * on it. The video's own titles sit in its lower part, so everything that stays on screen while it plays
+ * (progress, captions, CC and Skip) is at the top; "Start using Lango" shows only when it is not playing.
+ */
 function StoryTour({ uri, poster, onClose }: { uri: string; poster: string; onClose: () => void }) {
   const { t } = useT();
   const insets = useSafeAreaInsets();
+  const { width, height } = useWindowDimensions();
   const { VideoView } = video()!;
   const [progress] = useState(() => new Animated.Value(0));
   const { player, isPlaying, status, started, ended, loaded, cue, failed, toggle } = useTourPlayer(uri, (f) => progress.setValue(f));
   const [captions, setCaptions] = useState(true);
-  // The space left for the video, measured once it is laid out: the picture is fitted into it at 9:16,
-  // so its rounded corners sit on the picture itself, not on empty space beside it.
-  const [area, setArea] = useState({ w: 0, h: 0 });
-  const vw = Math.min(area.w, area.h * (9 / 16));
+  // As large as the screen allows at 9:16: the full height, or the full width on screens narrower than that.
+  const vw = Math.min(width, height * (9 / 16));
   const vh = vw * (16 / 9);
+  const edge = vw >= width - 2;
   const line = failed
     ? t('The video could not load. Check your connection and tap Play again.')
     : cue >= 0 && started ? t(TOUR_CAPTIONS[cue].body) : started ? '' : t('Captions are on, in your language.');
   return (
-    <View style={[styles.story, { paddingTop: insets.top + 10, paddingBottom: insets.bottom + 14 }]}>
+    <View style={styles.story}>
       {/* Light clock and battery on the dark screen in the phone apps; back to dark when the tour closes. */}
       <StatusBar style="light" />
-      <View style={styles.storyTrack} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-        <Animated.View style={[styles.storyFill, { width: progress.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }) }]} />
-      </View>
-      <View style={styles.storyBar}>
-        <T w="bold" size={16} color={colors.white} numberOfLines={1} style={{ flex: 1 }}>{t('Lango AI in one minute')}</T>
-        <Pressable onPress={() => { tap(); setCaptions((on) => !on); }} hitSlop={6} style={[styles.storyBtn, captions && styles.storyBtnOn]} accessibilityRole="switch" accessibilityState={{ checked: captions }} accessibilityLabel={t('Captions')}>
-          <Ionicons name="logo-closed-captioning" size={20} color={colors.white} />
-        </Pressable>
-        <Pressable onPress={onClose} hitSlop={6} style={[styles.storyBtn, styles.storySkip]} accessibilityRole="button" accessibilityLabel={t('Skip')}>
-          <T w="semibold" size={14} color={colors.white}>{t('Skip')}</T>
-          <Ionicons name="close" size={18} color={colors.white} />
-        </Pressable>
-      </View>
-      <View style={styles.storyArea} onLayout={(e) => { const { width, height } = e.nativeEvent.layout; if (Math.round(width) !== area.w || Math.round(height) !== area.h) setArea({ w: Math.round(width), h: Math.round(height) }); }}>
-        {vw > 0 ? (
-          <Pressable onPress={toggle} style={[styles.storyVideo, { width: vw, height: vh }]} accessibilityRole="button" accessibilityLabel={t(isPlaying ? 'Pause' : 'Play')}>
-            {loaded ? <VideoView player={player} style={styles.storyMedia} contentFit="cover" nativeControls={false} pointerEvents="none" /> : null}
-            {!started ? <Image source={{ uri: poster }} style={styles.storyMedia} resizeMode="cover" /> : null}
-            {!isPlaying ? (
-              <View style={styles.bigPlay} pointerEvents="none">
-                {started && status === 'loading' ? <ActivityIndicator color={colors.white} size="large" /> : <Ionicons name={ended ? 'refresh' : 'play'} size={40} color={colors.white} style={ended ? null : { marginStart: 4 }} />}
-              </View>
-            ) : null}
+      <Pressable onPress={toggle} style={[styles.storyVideo, { width: vw, height: vh, borderRadius: edge ? 0 : radius.lg }]} accessibilityRole="button" accessibilityLabel={t(isPlaying ? 'Pause' : 'Play')}>
+        {loaded ? <VideoView player={player} style={styles.storyMedia} contentFit="cover" nativeControls={false} pointerEvents="none" /> : null}
+        {!started ? <Image source={{ uri: poster }} style={styles.storyMedia} resizeMode="cover" /> : null}
+        {!isPlaying ? (
+          <View style={styles.bigPlay} pointerEvents="none">
+            {started && status === 'loading' ? <ActivityIndicator color={colors.white} size="large" /> : <Ionicons name={ended ? 'refresh' : 'play'} size={40} color={colors.white} style={ended ? null : { marginStart: 4 }} />}
+          </View>
+        ) : null}
+      </Pressable>
+
+      <View pointerEvents="box-none" style={[styles.storyTop, { paddingTop: insets.top + 8 }]}>
+        <LinearGradient colors={['rgba(14,15,26,0.7)', 'rgba(14,15,26,0)']} style={StyleSheet.absoluteFill} pointerEvents="none" />
+        <View style={styles.storyTrack} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          <Animated.View style={[styles.storyFill, { width: progress.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }) }]} />
+        </View>
+        <View style={styles.storyBar} pointerEvents="box-none">
+          <T w="bold" size={16} color={colors.white} numberOfLines={1} style={{ flex: 1, opacity: started ? 0 : 1 }}>{t('Lango AI in one minute')}</T>
+          <Pressable onPress={() => { tap(); setCaptions((on) => !on); }} hitSlop={6} style={[styles.storyBtn, captions && styles.storyBtnOn]} accessibilityRole="switch" accessibilityState={{ checked: captions }} accessibilityLabel={t('Captions')}>
+            <Ionicons name="logo-closed-captioning" size={20} color={colors.white} />
           </Pressable>
+          <Pressable onPress={onClose} hitSlop={6} style={[styles.storyBtn, styles.storySkip]} accessibilityRole="button" accessibilityLabel={t('Skip')}>
+            <T w="semibold" size={14} color={colors.white}>{t('Skip')}</T>
+            <Ionicons name="close" size={18} color={colors.white} />
+          </Pressable>
+        </View>
+        {captions && line ? (
+          <View style={styles.storyCaption} pointerEvents="none" accessibilityLiveRegion="polite">
+            <T size={14} color={colors.white} numberOfLines={3} style={{ textAlign: 'center', lineHeight: 20 }}>{line}</T>
+          </View>
         ) : null}
       </View>
-      {/* Three lines are kept free under the video, so it never jumps while the captions change. */}
-      <View style={styles.storyCaption} accessibilityLiveRegion="polite">
-        {captions ? <T size={15} color={cue >= 0 && started ? colors.white : 'rgba(255,255,255,0.7)'} numberOfLines={3} style={{ textAlign: 'center', lineHeight: 21 }}>{line}</T> : null}
-      </View>
-      <Pressable onPress={onClose} style={styles.start} accessibilityRole="button">
-        <T w="semibold" size={15} color={colors.white}>{t('Start using Lango')}</T>
-      </Pressable>
+
+      {!isPlaying ? (
+        <View pointerEvents="box-none" style={[styles.storyBottom, { paddingBottom: insets.bottom + 16 }]}>
+          <LinearGradient colors={['rgba(14,15,26,0)', 'rgba(14,15,26,0.75)']} style={StyleSheet.absoluteFill} pointerEvents="none" />
+          <Pressable onPress={onClose} style={styles.start} accessibilityRole="button">
+            <T w="semibold" size={15} color={colors.white}>{t('Start using Lango')}</T>
+          </Pressable>
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -324,15 +336,16 @@ const styles = StyleSheet.create({
   tight: { paddingHorizontal: 12 },
   ccBtn: { paddingHorizontal: 12, flexShrink: 0 },
   start: { marginTop: 10, height: 48, borderRadius: radius.md, backgroundColor: colors.brand, alignItems: 'center', justifyContent: 'center' },
-  story: { flex: 1, backgroundColor: '#0E0F1A', paddingHorizontal: 16 },
-  storyTrack: { height: 3, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.25)', overflow: 'hidden' },
-  storyFill: { height: 3, backgroundColor: colors.white },
-  storyBar: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10, marginBottom: 10 },
-  storyBtn: { height: 44, minWidth: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.14)' },
-  storyBtnOn: { backgroundColor: 'rgba(236,45,94,0.85)' },
-  storySkip: { flexDirection: 'row', gap: 4, paddingHorizontal: 14 },
-  storyArea: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  storyVideo: { borderRadius: radius.lg, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: '#1B1C2B' },
+  story: { flex: 1, backgroundColor: '#0E0F1A', alignItems: 'center', justifyContent: 'center' },
+  storyVideo: { overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: '#1B1C2B' },
   storyMedia: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, width: '100%', height: '100%' },
-  storyCaption: { height: 74, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center' },
+  storyTop: { position: 'absolute', top: 0, left: 0, right: 0, paddingHorizontal: 14, paddingBottom: 28 },
+  storyTrack: { height: 3, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.3)', overflow: 'hidden' },
+  storyFill: { height: 3, backgroundColor: colors.white },
+  storyBar: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10 },
+  storyBtn: { height: 44, minWidth: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(14,15,26,0.45)' },
+  storyBtnOn: { backgroundColor: 'rgba(236,45,94,0.9)' },
+  storySkip: { flexDirection: 'row', gap: 4, paddingHorizontal: 14 },
+  storyCaption: { marginTop: 10, alignSelf: 'center', maxWidth: 520, borderRadius: radius.md, paddingHorizontal: 12, paddingVertical: 8, backgroundColor: 'rgba(14,15,26,0.62)' },
+  storyBottom: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 16, paddingTop: 40 },
 });
