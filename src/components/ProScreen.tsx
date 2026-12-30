@@ -23,6 +23,7 @@ const PRO: { icon: keyof typeof Ionicons.glyphMap; title: string; text: string; 
   { icon: 'mic', title: 'No daily limit on recordings', text: 'The free plan has {n} recordings a day, up to {m} minutes each.' },
   { icon: 'call', title: 'Rehearsal calls', text: 'Practice an interview or a meeting out loud, as a phone call with an AI partner.' },
   { icon: 'radio', title: 'Live Coach', text: 'It listens to your meetings and work conversations, and turns them into your weekly report.', note: LIVE_WHERE, free: 'The free plan has {l} minutes of Live Coach a day.' },
+  { icon: 'videocam', title: 'Lango in your meeting', text: 'On a laptop, turn it on for a meeting. Its small window can stay on top of the call while it listens.' },
 ];
 const FREE = ['{n} recordings a day of up to {m} minutes, with your corrections', '{l} minutes of Live Coach a day', 'Practice of your own mistakes, as often as you like', 'Your records and your progress'];
 

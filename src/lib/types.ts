@@ -216,7 +216,7 @@ export type Profile = {
    * The learner's mirror: their own cartoon, made from a photo they chose to send or picked by hand, and the AI
    * voice it speaks with (src/lib/mirror.ts). Only the cartoon's parts are kept, never the photo. Optional.
    */
-  mirror?: { look: import('./look').LookHint; voice: import('./scenarios').VoiceKey; at: number; fromPhoto?: boolean } | null;
+  mirror?: { look: import('./look').LookHint; voice: import('./scenarios').VoiceKey; at: number; fromPhoto?: boolean; gender?: 'female' | 'male' } | null;
   /** Conversations the learner described to rehearse with an AI (Practice your meeting, "Create your own scenario"). */
   scenarios?: import('./scenarios').Scenario[];
   /**
@@ -264,6 +264,8 @@ export type SkillAttempt = {
   audio?: string | null;
   /** For a card said out loud: the sentence that was on the card, as it was said and as it should be. */
   card?: { quote: string; fix: string };
+  /** For a pause challenge (src/lib/pause.ts): this word's count, all fillers heard, the words and seconds. */
+  pause?: { fillers: number; total: number; words: number; sec: number };
   /** For recordings: the session it was said in, and where. */
   sessionId?: string;
   span?: Span | null;

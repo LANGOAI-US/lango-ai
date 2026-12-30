@@ -439,7 +439,8 @@ export default async function handler(req, res) {
         const look = lookOf({ ...parts, skin: Number(parts.skin) });
         return send(res, 200, { look, face: true });
       } catch (e) {
-        console.error('mirror look failed', e?.code || e?.message);
+        // Model names and status codes only: nothing of the photo.
+        console.error('mirror look failed', e?.code || e?.message, (e?.tried || []).join(', '));
         return send(res, 502, { error: 'Your mirror could not be made from the photo right now. You can choose its look yourself.', code: e?.code || 'vision' });
       }
     }

@@ -23,6 +23,8 @@ type Store = Omit<Data, 'lang' | 'mastery' | 'learning'> & {
   learning: Learning;
   /** Saves one practice answer on its learning target. */
   recordSkill: (skillId: string, attempt: SkillAttempt) => void;
+  /** Several practice answers from one action (a pause challenge), saved in one write. */
+  recordSkills: (list: { skillId: string; attempt: SkillAttempt }[]) => void;
   /** The learner says they feel confident about a target. */
   markConfident: (skillId: string) => void;
   /** Adds mistakes to the training plan, or takes them out. */
@@ -159,6 +161,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         const before = d.learning || EMPTY;
         const learning = recordAttempt(before, skillId, attempt);
         // Older practice recordings make room for new ones; their text stays.
+        droppedAudio(before, learning).forEach((ref) => dropRecording(ref));
+        return learning === before ? d : { ...d, learning };
+      }),
+      recordSkills: (list) => update((d) => {
+        const before = d.learning || EMPTY;
+        const learning = list.reduce((l, x) => recordAttempt(l, x.skillId, x.attempt), before);
         droppedAudio(before, learning).forEach((ref) => dropRecording(ref));
         return learning === before ? d : { ...d, learning };
       }),

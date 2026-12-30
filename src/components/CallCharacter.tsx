@@ -10,9 +10,19 @@ import { speechClock } from '@/lib/voice';
 import type { Look } from '@/lib/look';
 
 // Everything a screen needs to show a face comes from this one file (see `useFace` in the screens).
-export { fullLook, HAIR, HAIR_COLOR, BEARD, AGE } from '@/lib/look';
+export { fullLook, HAIR, HAIR_COLOR, BEARD, AGE, EYES, EYE_COLOR, OUTFIT, OUTFIT_COLOR } from '@/lib/look';
 /** The wall behind the person, by what they wear. */
-export const ROOM: Record<Look['outfit'], [string, string]> = { suit: ['#C9D4F2', '#8E9DD6'], shirt: ['#FBD9C6', '#F0A98F'], casual: ['#FCE7A8', '#F4B95F'] };
+const EYE_SHAPE: Record<Look['eyes'], { w: number; h: number; iris: number }> = {
+  round: { w: 19, h: 16, iris: 10 },
+  almond: { w: 23, h: 12, iris: 10 },
+  wide: { w: 22, h: 20, iris: 12 },
+  narrow: { w: 21, h: 9, iris: 8 },
+};
+export const IRIS: Record<Look['eyeColor'], string> = { dark: '#2A2233', brown: '#6B3E22', hazel: '#8F6B2C', green: '#3E7B4C', blue: '#3B6FB3', grey: '#7B8794' };
+export const ROOM: Record<Look['outfit'], [string, string]> = {
+  suit: ['#C9D4F2', '#8E9DD6'], shirt: ['#FBD9C6', '#F0A98F'], casual: ['#FCE7A8', '#F4B95F'], tshirt: ['#D4F0E4', '#93D3B6'],
+  hoodie: ['#E2D9F7', '#B3A2E4'], jacket: ['#D7E6F2', '#9EBBD3'], dress: ['#FAD6E3', '#EFA2BE'], abaya: ['#F3E6CF', '#DDBE8C'],
+};
 
 const NATIVE = Platform.OS !== 'web';
 export type CallMood = 'idle' | 'speaking' | 'listening' | 'thinking';
@@ -27,7 +37,16 @@ export const HAIR_FILL: Record<Look['hairColor'], [string, string]> = {
   red: ['#C8633A', '#96421F'], grey: ['#A9ABB5', '#7F818C'], white: ['#F1F1F5', '#CFCFD9'],
 };
 const SCARF: [string, string] = ['#7383E0', '#4C5BB8'];
-const OUTFIT_FILL: Record<Look['outfit'], [string, string]> = { suit: ['#3A4163', '#1E2238'], shirt: ['#5C8BF5', '#3563D6'], casual: ['#45C596', '#2A9C72'] };
+const OUTFIT_FILL: Record<Look['outfit'], [string, string]> = {
+  suit: ['#3A4163', '#1E2238'], shirt: ['#5C8BF5', '#3563D6'], casual: ['#45C596', '#2A9C72'], tshirt: ['#F2F2F6', '#CFD0DA'],
+  hoodie: ['#8A6FE0', '#6449C2'], jacket: ['#4F6A84', '#33475C'], dress: ['#E5507E', '#BE2F5C'], abaya: ['#2E2A36', '#17141D'],
+};
+/** A chosen clothes colour: the light and the dark of it. */
+export const CLOTH_COLOR: Record<NonNullable<Look['outfitColor']>, [string, string]> = {
+  red: ['#E5484D', '#B42D33'], pink: ['#F07FAA', '#CF4F82'], orange: ['#F59A3C', '#D2741A'], yellow: ['#F5CD47', '#D6A91E'],
+  green: ['#45C596', '#2A9C72'], teal: ['#2DB3B0', '#1B8987'], blue: ['#5C8BF5', '#3563D6'], purple: ['#8A6FE0', '#6449C2'],
+  black: ['#34313D', '#1A1820'], white: ['#F4F4F8', '#D2D3DD'],
+};
 
 /** How open the mouth is for one letter: wide vowels open most, lips closed for m, b and p. */
 function openness(ch: string): number {
@@ -44,7 +63,7 @@ function openness(ch: string): number {
 
 export function CallCharacter({ look, gender, mood = 'idle', line, lineKey, size = 240, reduced = false }: {
   look: Look;
-  /** From the voice chosen for the person: only decides a tie on a suit. */
+  /** From the voice chosen for the person, or chosen on My mirror: the face, shoulders and a tie on a suit. */
   gender: 'female' | 'male';
   mood?: CallMood;
   /** The line being said right now, for the mouth. */
@@ -105,7 +124,9 @@ export function CallCharacter({ look, gender, mood = 'idle', line, lineKey, size
     let cur = 0.08;
     const stop = () => { if (raf.current != null) cancelAnimationFrame(raf.current); raf.current = null; };
     if (mood !== 'speaking' || !text) {
-      Animated.timing(mouth, { toValue: 0.08, duration: 160, useNativeDriver: false }).start();
+      // A still drawing (reduced) just sets the mouth: no animation for each of the small pictures on My mirror.
+      if (reduced) mouth.setValue(0.08);
+      else Animated.timing(mouth, { toValue: 0.08, duration: 160, useNativeDriver: false }).start();
       return stop;
     }
     const started = Date.now();
@@ -129,18 +150,31 @@ export function CallCharacter({ look, gender, mood = 'idle', line, lineKey, size
     };
     raf.current = requestAnimationFrame(tick);
     return stop;
-  }, [mood, text, lineKey, mouth]);
+  }, [mood, text, lineKey, mouth, reduced]);
 
   const skin = SKIN[look.skin - 1];
   const shade = SKIN_SHADE[look.skin - 1];
   const scarf = look.hair === 'scarf';
   const [hairA, hairB] = scarf ? SCARF : HAIR_FILL[look.hairColor];
   const browColor = scarf || look.hair === 'bald' ? '#3D2E28' : look.hairColor === 'blond' ? '#A9823F' : look.hairColor === 'white' ? '#B9BAC4' : hairB;
-  const [clothA, clothB] = OUTFIT_FILL[look.outfit];
+  const [clothA, clothB] = look.outfitColor ? CLOTH_COLOR[look.outfitColor] : OUTFIT_FILL[look.outfit] || OUTFIT_FILL.casual;
+  const woman = gender === 'female';
+  // Earrings and lashes only on a woman without a beard (a rehearsal person may be described with one).
+  const feminine = woman && look.beard === 'none';
   // Unique for each drawing: two drawings of the same look (the mirror's builder kept behind its call, or the small
   // and large face on one call) must not share gradient ids, or a hidden copy's gradients leave the visible one blank.
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
-  const id = `cc${uid}${look.skin}${look.hairColor}${look.hair}${look.outfit}`;
+  const id = `cc${uid}${look.skin}${look.hairColor}${look.hair}${look.outfit}${look.outfitColor || ''}`;
+  // The eye's shape: its size, the iris size, and for almond eyes a leaf shape (the outer corners pointed).
+  const eye = EYE_SHAPE[look.eyes] || EYE_SHAPE.round;
+  const iris = IRIS[look.eyeColor] || IRIS.dark;
+  const eyeRadius = (left: boolean) =>
+    look.eyes === 'almond'
+      ? left
+        ? { borderTopRightRadius: eye.h * k, borderBottomLeftRadius: eye.h * k, borderTopLeftRadius: 3 * k, borderBottomRightRadius: 3 * k }
+        : { borderTopLeftRadius: eye.h * k, borderBottomRightRadius: eye.h * k, borderTopRightRadius: 3 * k, borderBottomLeftRadius: 3 * k }
+      : { borderRadius: (eye.h / 2 + 1) * k };
+  const browH = woman ? 4 : 6.5;
   const browTilt = look.mood === 'serious' ? 9 : look.mood === 'friendly' ? -6 : 0;
   const smile = look.mood === 'friendly' ? 'M103 147 Q120 163 137 147' : look.mood === 'serious' ? 'M106 153 Q120 150 134 153' : 'M105 150 Q120 157 135 150';
 
@@ -164,22 +198,59 @@ export function CallCharacter({ look, gender, mood = 'idle', line, lineKey, size
         </Defs>
         {look.hair === 'long' ? <Path d="M56 112 Q50 40 120 38 Q190 40 184 112 L190 206 Q164 222 152 196 L88 196 Q76 222 50 206 Z" fill={hairB} /> : null}
         {scarf ? <Path d="M54 118 Q48 36 120 34 Q192 36 186 118 Q194 196 166 226 L74 226 Q46 196 54 118 Z" fill={hairB} /> : null}
-        <Rect x={101} y={160} width={38} height={52} rx={14} fill={shade} />
+        {/* A woman's neck and shoulders are a little narrower. */}
+        <Rect x={woman ? 103 : 100} y={160} width={woman ? 34 : 40} height={52} rx={14} fill={shade} />
         {/* The chin's shadow on the neck gives the face some depth. */}
-        <Ellipse cx={120} cy={176} rx={20} ry={9} fill="#000000" opacity={0.12} />
-        <Path d="M20 280 Q22 216 86 202 L154 202 Q218 216 220 280 Z" fill={`url(#${id}c)`} />
+        <Ellipse cx={120} cy={176} rx={woman ? 18 : 21} ry={9} fill="#000000" opacity={0.12} />
+        <Path d={woman ? 'M30 280 Q32 220 90 203 L150 203 Q208 220 210 280 Z' : 'M18 280 Q20 214 84 202 L156 202 Q220 214 222 280 Z'} fill={`url(#${id}c)`} />
         {look.outfit === 'suit' ? (
           <G>
             <Path d="M98 202 L120 242 L142 202 Z" fill="#FFFFFF" />
-            {gender === 'male' ? <Path d="M115 208 L125 208 L129 250 L120 264 L111 250 Z" fill="#EC2D5E" /> : null}
+            {!woman ? <Path d="M115 208 L125 208 L129 250 L120 264 L111 250 Z" fill="#EC2D5E" /> : null}
             <Path d="M98 202 L120 242 L100 262 L82 214 Z" fill={clothA} />
             <Path d="M142 202 L120 242 L140 262 L158 214 Z" fill={clothA} />
+            <Path d="M98 202 L120 242 L100 262 L82 214 Z" fill="#000000" opacity={0.12} />
           </G>
         ) : look.outfit === 'shirt' ? (
           <G>
             <Path d="M100 202 L120 226 L140 202 Z" fill={skin} />
             <Path d="M96 200 L120 228 L104 240 L84 208 Z" fill="#FFFFFF" opacity={0.92} />
             <Path d="M144 200 L120 228 L136 240 L156 208 Z" fill="#FFFFFF" opacity={0.92} />
+            {[244, 260].map((y) => <Circle key={y} cx={120} cy={y} r={2.2} fill="#FFFFFF" opacity={0.8} />)}
+          </G>
+        ) : look.outfit === 'tshirt' ? (
+          // A round neck with a rib.
+          <Path d="M98 203 Q120 224 142 203" stroke={clothB} strokeWidth={5} fill="none" strokeLinecap="round" />
+        ) : look.outfit === 'hoodie' ? (
+          <G>
+            {/* The hood lying around the neck, its two strings and the front pocket. */}
+            <Path d="M78 208 Q84 192 104 196 Q120 226 136 196 Q156 192 162 208 Q150 232 120 236 Q90 232 78 208 Z" fill={clothB} />
+            <Path d="M112 230 L109 258" stroke="#FFFFFF" strokeWidth={2.5} strokeLinecap="round" />
+            <Path d="M128 230 L131 258" stroke="#FFFFFF" strokeWidth={2.5} strokeLinecap="round" />
+            <Path d="M88 266 Q120 260 152 266 L158 280 L82 280 Z" fill={clothB} opacity={0.55} />
+          </G>
+        ) : look.outfit === 'jacket' ? (
+          <G>
+            {/* An open jacket over a light top, with a collar. */}
+            <Path d="M104 202 L120 222 L136 202 L140 280 L100 280 Z" fill="#F1F1F6" />
+            <Path d="M100 202 L84 214 L104 240 L110 212 Z" fill={clothB} />
+            <Path d="M140 202 L156 214 L136 240 L130 212 Z" fill={clothB} />
+            <Path d="M101 230 L99 280" stroke={clothB} strokeWidth={3} />
+            <Path d="M139 230 L141 280" stroke={clothB} strokeWidth={3} />
+          </G>
+        ) : look.outfit === 'dress' ? (
+          <G>
+            {/* A soft V neckline and a thin necklace. */}
+            <Path d="M96 203 Q120 246 144 203 Z" fill={skin} />
+            <Path d="M104 210 Q120 232 136 210" stroke="#F5D37A" strokeWidth={1.6} fill="none" />
+            <Circle cx={120} cy={226} r={3} fill="#F5D37A" />
+          </G>
+        ) : look.outfit === 'abaya' ? (
+          <G>
+            {/* A long robe: a closed front and a gold trim along the neck and the front. */}
+            <Path d="M96 203 Q120 224 144 203" stroke="#E2B65A" strokeWidth={3} fill="none" strokeLinecap="round" />
+            <Path d="M120 220 L120 280" stroke="#E2B65A" strokeWidth={2.5} />
+            <Path d="M120 220 L120 280" stroke={clothB} strokeWidth={8} opacity={0.25} />
           </G>
         ) : (
           <Path d="M94 202 Q120 226 146 202 Q120 214 94 202 Z" fill={clothB} />
@@ -207,9 +278,17 @@ export function CallCharacter({ look, gender, mood = 'idle', line, lineKey, size
               <Ellipse cx={176} cy={122} rx={9} ry={13} fill={shade} />
               <Ellipse cx={65} cy={123} rx={4} ry={7} fill="#000000" opacity={0.1} />
               <Ellipse cx={175} cy={123} rx={4} ry={7} fill="#000000" opacity={0.1} />
+              {feminine ? (
+                <G fill="#F2C94C">
+                  <Circle cx={64} cy={137} r={3.4} />
+                  <Circle cx={176} cy={137} r={3.4} />
+                </G>
+              ) : null}
             </G>
           )}
-          <Ellipse cx={120} cy={116} rx={55} ry={63} fill={`url(#${id}f)`} />
+          <Ellipse cx={120} cy={116} rx={woman ? 53 : 56} ry={woman ? 62 : 63} fill={`url(#${id}f)`} />
+          {/* A man's jaw is a little squarer. */}
+          {!woman ? <Path d="M78 150 Q84 176 120 180 Q156 176 162 150 Q160 172 120 179.5 Q80 172 78 150 Z" fill={shade} opacity={0.35} /> : null}
           {look.mood === 'serious' ? null : (
             <G>
               <Circle cx={86} cy={138} r={11} fill="#F2877E" opacity={0.28} />
@@ -246,21 +325,36 @@ export function CallCharacter({ look, gender, mood = 'idle', line, lineKey, size
           {look.hair === 'curly' ? <G fill="#FFFFFF" opacity={0.16}>{[[86, 50], [110, 40], [134, 40], [154, 50]].map(([x, y], i) => <Circle key={i} cx={x} cy={y} r={5} />)}</G> : null}
           {scarf ? <Path d="M74 70 Q100 46 140 48" stroke="#FFFFFF" strokeWidth={7} strokeLinecap="round" fill="none" opacity={0.2} /> : null}
         </Svg>
-        {/* Eyebrows */}
-        <Animated.View style={[at(99, 99, 24, 5.5), { backgroundColor: browColor, borderRadius: 3 * k, transform: [{ translateY: browY }, { rotate: `${browTilt}deg` }] }]} />
-        <Animated.View style={[at(141, 99, 24, 5.5), { backgroundColor: browColor, borderRadius: 3 * k, transform: [{ translateY: browY }, { rotate: `${-browTilt}deg` }] }]} />
+        {/* Eyebrows: thinner for a woman */}
+        <Animated.View style={[at(99, 99, 24, browH), { backgroundColor: browColor, borderRadius: 3 * k, transform: [{ translateY: browY }, { rotate: `${browTilt}deg` }] }]} />
+        <Animated.View style={[at(141, 99, 24, browH), { backgroundColor: browColor, borderRadius: 3 * k, transform: [{ translateY: browY }, { rotate: `${-browTilt}deg` }] }]} />
         {/* Eyes */}
         {[99, 141].map((x) => (
-          <Animated.View key={x} style={[at(x, 116, 19, 16), styles.eye, { borderRadius: 9 * k, transform: [{ scaleY: blink }] }]}>
-            <Animated.View style={{ width: 10 * k, height: 10 * k, borderRadius: 5 * k, backgroundColor: '#2A2233', transform: [{ translateY: eyeY }] }}>
-              <View style={{ position: 'absolute', top: 1.5 * k, left: 5.5 * k, width: 3 * k, height: 3 * k, borderRadius: 2 * k, backgroundColor: '#FFFFFF' }} />
+          <Animated.View key={x} style={[at(x, 116, eye.w, eye.h), styles.eye, eyeRadius(x < 120), { transform: [{ scaleY: blink }] }]}>
+            {/* The coloured iris, its dark pupil and a light spot. */}
+            <Animated.View style={{ width: eye.iris * k, height: eye.iris * k, borderRadius: (eye.iris / 2) * k, backgroundColor: iris, alignItems: 'center', justifyContent: 'center', transform: [{ translateY: eyeY }] }}>
+              {look.eyeColor !== 'dark' ? <View style={{ width: eye.iris * 0.5 * k, height: eye.iris * 0.5 * k, borderRadius: eye.iris * 0.25 * k, backgroundColor: '#1D1722' }} /> : null}
+              <View style={{ position: 'absolute', top: eye.iris * 0.15 * k, left: eye.iris * 0.55 * k, width: 3 * k, height: 3 * k, borderRadius: 2 * k, backgroundColor: '#FFFFFF' }} />
             </Animated.View>
           </Animated.View>
         ))}
+        {/* A woman's lashes: two short strokes at each eye's outer top corner. They blink with the eyes. */}
+        {feminine ? (
+          <Animated.View style={[at(120, 116 - eye.h / 2, 80, 10), { pointerEvents: 'none', transform: [{ scaleY: blink }] }]}>
+            <Svg width={80 * k} height={10 * k} viewBox={`80 ${111 - eye.h / 2} 80 10`}>
+              <G stroke="#2A2233" strokeWidth={2} strokeLinecap="round">
+                <Path d={`M${99 - eye.w / 2 + 2} ${116 - eye.h / 2 + 2} l-4 -3`} />
+                <Path d={`M${99 - eye.w / 2 + 6} ${116 - eye.h / 2} l-2.5 -4`} />
+                <Path d={`M${141 + eye.w / 2 - 2} ${116 - eye.h / 2 + 2} l4 -3`} />
+                <Path d={`M${141 + eye.w / 2 - 6} ${116 - eye.h / 2} l2.5 -4`} />
+              </G>
+            </Svg>
+          </Animated.View>
+        ) : null}
         {/* The mouth at rest, and open while a line is said */}
         <Animated.View style={[at(120, 150, 44, 24), { opacity: closed }]}>
           <Svg width={44 * k} height={24 * k} viewBox="98 138 44 24">
-            <Path d={smile} stroke="#8A2F3A" strokeWidth={3.6} fill="none" strokeLinecap="round" />
+            <Path d={smile} stroke={woman ? '#C2456A' : '#8A2F3A'} strokeWidth={woman ? 4.4 : 3.6} fill="none" strokeLinecap="round" />
           </Svg>
         </Animated.View>
         <Animated.View style={[at(120, 152, 30, 22), { alignItems: 'center', justifyContent: 'center', opacity: open }]}>
