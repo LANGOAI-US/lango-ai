@@ -63,7 +63,7 @@ function openness(ch: string): number {
 
 export function CallCharacter({ look, gender, mood = 'idle', line, lineKey, size = 240, reduced = false }: {
   look: Look;
-  /** From the voice chosen for the person: only decides a tie on a suit. */
+  /** From the voice chosen for the person, or chosen on My mirror: the face, shoulders and a tie on a suit. */
   gender: 'female' | 'male';
   mood?: CallMood;
   /** The line being said right now, for the mouth. */
@@ -124,7 +124,9 @@ export function CallCharacter({ look, gender, mood = 'idle', line, lineKey, size
     let cur = 0.08;
     const stop = () => { if (raf.current != null) cancelAnimationFrame(raf.current); raf.current = null; };
     if (mood !== 'speaking' || !text) {
-      Animated.timing(mouth, { toValue: 0.08, duration: 160, useNativeDriver: false }).start();
+      // A still drawing (reduced) just sets the mouth: no animation for each of the small pictures on My mirror.
+      if (reduced) mouth.setValue(0.08);
+      else Animated.timing(mouth, { toValue: 0.08, duration: 160, useNativeDriver: false }).start();
       return stop;
     }
     const started = Date.now();
@@ -148,7 +150,7 @@ export function CallCharacter({ look, gender, mood = 'idle', line, lineKey, size
     };
     raf.current = requestAnimationFrame(tick);
     return stop;
-  }, [mood, text, lineKey, mouth]);
+  }, [mood, text, lineKey, mouth, reduced]);
 
   const skin = SKIN[look.skin - 1];
   const shade = SKIN_SHADE[look.skin - 1];
@@ -157,10 +159,12 @@ export function CallCharacter({ look, gender, mood = 'idle', line, lineKey, size
   const browColor = scarf || look.hair === 'bald' ? '#3D2E28' : look.hairColor === 'blond' ? '#A9823F' : look.hairColor === 'white' ? '#B9BAC4' : hairB;
   const [clothA, clothB] = look.outfitColor ? CLOTH_COLOR[look.outfitColor] : OUTFIT_FILL[look.outfit] || OUTFIT_FILL.casual;
   const woman = gender === 'female';
+  // Earrings and lashes only on a woman without a beard (a rehearsal person may be described with one).
+  const feminine = woman && look.beard === 'none';
   // Unique for each drawing: two drawings of the same look (the mirror's builder kept behind its call, or the small
   // and large face on one call) must not share gradient ids, or a hidden copy's gradients leave the visible one blank.
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
-  const id = `cc${uid}${look.skin}${look.hairColor}${look.hair}${look.outfit}`;
+  const id = `cc${uid}${look.skin}${look.hairColor}${look.hair}${look.outfit}${look.outfitColor || ''}`;
   // The eye's shape: its size, the iris size, and for almond eyes a leaf shape (the outer corners pointed).
   const eye = EYE_SHAPE[look.eyes] || EYE_SHAPE.round;
   const iris = IRIS[look.eyeColor] || IRIS.dark;
@@ -274,7 +278,7 @@ export function CallCharacter({ look, gender, mood = 'idle', line, lineKey, size
               <Ellipse cx={176} cy={122} rx={9} ry={13} fill={shade} />
               <Ellipse cx={65} cy={123} rx={4} ry={7} fill="#000000" opacity={0.1} />
               <Ellipse cx={175} cy={123} rx={4} ry={7} fill="#000000" opacity={0.1} />
-              {woman ? (
+              {feminine ? (
                 <G fill="#F2C94C">
                   <Circle cx={64} cy={137} r={3.4} />
                   <Circle cx={176} cy={137} r={3.4} />
@@ -321,7 +325,7 @@ export function CallCharacter({ look, gender, mood = 'idle', line, lineKey, size
           {look.hair === 'curly' ? <G fill="#FFFFFF" opacity={0.16}>{[[86, 50], [110, 40], [134, 40], [154, 50]].map(([x, y], i) => <Circle key={i} cx={x} cy={y} r={5} />)}</G> : null}
           {scarf ? <Path d="M74 70 Q100 46 140 48" stroke="#FFFFFF" strokeWidth={7} strokeLinecap="round" fill="none" opacity={0.2} /> : null}
         </Svg>
-        {/* Eyebrows: thinner and more arched for a woman */}
+        {/* Eyebrows: thinner for a woman */}
         <Animated.View style={[at(99, 99, 24, browH), { backgroundColor: browColor, borderRadius: 3 * k, transform: [{ translateY: browY }, { rotate: `${browTilt}deg` }] }]} />
         <Animated.View style={[at(141, 99, 24, browH), { backgroundColor: browColor, borderRadius: 3 * k, transform: [{ translateY: browY }, { rotate: `${-browTilt}deg` }] }]} />
         {/* Eyes */}
@@ -334,9 +338,9 @@ export function CallCharacter({ look, gender, mood = 'idle', line, lineKey, size
             </Animated.View>
           </Animated.View>
         ))}
-        {/* A woman's lashes: two short strokes at each eye's outer top corner. */}
-        {woman ? (
-          <View style={[at(120, 116 - eye.h / 2, 80, 10), { pointerEvents: 'none' }]}>
+        {/* A woman's lashes: two short strokes at each eye's outer top corner. They blink with the eyes. */}
+        {feminine ? (
+          <Animated.View style={[at(120, 116 - eye.h / 2, 80, 10), { pointerEvents: 'none', transform: [{ scaleY: blink }] }]}>
             <Svg width={80 * k} height={10 * k} viewBox={`80 ${111 - eye.h / 2} 80 10`}>
               <G stroke="#2A2233" strokeWidth={2} strokeLinecap="round">
                 <Path d={`M${99 - eye.w / 2 + 2} ${116 - eye.h / 2 + 2} l-4 -3`} />
@@ -345,7 +349,7 @@ export function CallCharacter({ look, gender, mood = 'idle', line, lineKey, size
                 <Path d={`M${141 + eye.w / 2 - 6} ${116 - eye.h / 2} l2.5 -4`} />
               </G>
             </Svg>
-          </View>
+          </Animated.View>
         ) : null}
         {/* The mouth at rest, and open while a line is said */}
         <Animated.View style={[at(120, 150, 44, 24), { opacity: closed }]}>

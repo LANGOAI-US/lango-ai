@@ -161,8 +161,8 @@ export function MirrorBuilder({ first, onTalk, onLater }: { first: boolean; onTa
   /** One choice shown as the learner's own cartoon with that part. */
   // Plain functions, not components, so a change redraws the choices without remounting them.
   // `close` shows the face up close (for the eyes), the rest shows head and shoulders.
-  const thumb = (key: string, { patch, label, on, onPress, toggle, close, sex = gender }: { patch: LookHint; label: string; on: boolean; onPress: () => void; toggle?: boolean; close?: boolean; sex?: Sex }) => (
-    <Pressable key={key} onPress={onPress} accessibilityRole={toggle ? 'switch' : 'button'} accessibilityState={toggle ? { checked: on } : { selected: on }} accessibilityLabel={label} style={({ pressed }) => [styles.thumb, close && styles.thumbClose, on && styles.thumbOn, { opacity: pressed ? 0.85 : 1 }]}>
+  const thumb = (key: string, { patch, label, on, onPress, toggle, radio, close, sex = gender }: { patch: LookHint; label: string; on: boolean; onPress: () => void; toggle?: boolean; radio?: boolean; close?: boolean; sex?: Sex }) => (
+    <Pressable key={key} onPress={onPress} accessibilityRole={toggle ? 'switch' : radio ? 'radio' : 'button'} accessibilityState={toggle || radio ? { checked: on } : { selected: on }} accessibilityLabel={label} style={({ pressed }) => [styles.thumb, close && styles.thumbClose, on && styles.thumbOn, { opacity: pressed ? 0.85 : 1 }]}>
       <View style={[styles.thumbArt, close && styles.thumbArtClose, { backgroundColor: room[0] }]}>
         {face ? (
           close ? (
@@ -226,7 +226,7 @@ export function MirrorBuilder({ first, onTalk, onLater }: { first: boolean; onTa
             {(['female', 'male'] as const).map((g) => {
               // Each choice shows the cartoon as it would be after the tap (hair and beard follow as in chooseGender).
               const hair = !fromPhoto && g === 'female' && (look.hair || 'short') === 'short' ? 'long' : !fromPhoto && g === 'male' && (look.hair === 'long' || look.hair === 'bun') ? 'short' : look.hair;
-              return thumb(g, { patch: { hair, ...(g === 'female' ? { beard: 'none' as const } : null) }, sex: g, label: t(g === 'female' ? 'Woman' : 'Man'), on: gender === g, onPress: () => chooseGender(g) });
+              return thumb(g, { patch: { hair, ...(g === 'female' ? { beard: 'none' as const } : null) }, sex: g, label: t(g === 'female' ? 'Woman' : 'Man'), radio: true, on: gender === g, onPress: () => chooseGender(g) });
             })}
           </View>
         );
@@ -362,7 +362,7 @@ const styles = StyleSheet.create({
   thumbOn: { borderColor: colors.brand },
   thumbArt: { width: 74, height: 74, borderRadius: 37, overflow: 'hidden', alignItems: 'center', justifyContent: 'flex-end' },
   swatch: { width: 48, height: 48, borderRadius: 24, borderWidth: 3, borderColor: 'transparent', alignItems: 'center', justifyContent: 'center' },
-  swatchAuto: { borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.inkFaint, alignItems: 'center', justifyContent: 'center' },
+  swatchAuto: { borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.inkSoft, alignItems: 'center', justifyContent: 'center' },
   swatchOn: { borderColor: colors.brand },
   swatchIn: { width: 38, height: 38, borderRadius: 19 },
   voice: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: radius.md, backgroundColor: colors.card, borderWidth: 2, borderColor: 'transparent' },

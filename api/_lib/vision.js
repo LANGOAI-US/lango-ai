@@ -30,13 +30,19 @@ function named() {
 // What each provider has now: a Set of model ids, or null when the list could not be read (then the named
 // models are tried as they are).
 const listed = new Map();
-async function available(name) {
+const asking = new Map();
+function available(name) {
   const hit = listed.get(name);
-  if (hit && Date.now() - hit.at < 10 * 60 * 1000) return hit.ids;
+  if (hit && Date.now() - hit.at < 10 * 60 * 1000) return Promise.resolve(hit.ids);
+  // Requests at the same time share one question to the provider.
+  if (!asking.has(name)) asking.set(name, readList(name).finally(() => asking.delete(name)));
+  return asking.get(name);
+}
+async function readList(name) {
   const p = PROVIDERS[name];
   let ids = null;
   try {
-    const r = await fetchWithTimeout(`${p.base}/models`, { headers: { Authorization: `Bearer ${p.key()}` } }, 6000);
+    const r = await fetchWithTimeout(`${p.base}/models`, { headers: { Authorization: `Bearer ${p.key()}` } }, 3000);
     if (r.ok) {
       const data = await r.json();
       const list = (Array.isArray(data?.data) ? data.data : Array.isArray(data) ? data : []).map((m) => String(m?.id || '')).filter(Boolean);
@@ -91,11 +97,12 @@ function parse(text) {
  * Throws when no model could answer, so the app can offer to choose the parts by hand.
  */
 export async function partsFromPhoto(image, { budgetMs = 40000 } = {}) {
+  // The model lists count against the same budget, so the app (45 s) always gets an answer in time.
+  const started = Date.now();
   const list = (await visionModels()).slice(0, 6);
   if (!list.length) throw Object.assign(new Error('no vision model'), { code: 'no_vision' });
   // What was tried and how it ended (model names and status codes only), for the request log.
   const tried = [];
-  const started = Date.now();
   let lastErr;
   for (const c of list) {
     const left = budgetMs - (Date.now() - started);
