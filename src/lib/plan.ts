@@ -9,7 +9,7 @@ const num = (v: string | undefined, fallback: number, max: number) => {
 };
 
 /** Price for one month, in US dollars. Change EXPO_PUBLIC_PRO_PRICE_USD to change it everywhere. */
-export const PRICE_USD = num(process.env.EXPO_PUBLIC_PRO_PRICE_USD, 20, 500) || 20;
+export const PRICE_USD = num(process.env.EXPO_PUBLIC_PRO_PRICE_USD, 19.99, 500) || 19.99;
 /** Days of everything, free and without a card, counted from the first day the app is used. 0 turns it off. */
 export const TRIAL_DAYS = Math.floor(num(process.env.EXPO_PUBLIC_PRO_TRIAL_DAYS, 7, 90));
 /** Recordings a day on the free plan. Practising your own mistakes is never counted. */

@@ -4,7 +4,7 @@
 // What is stored per account: lango:sub:<id> = { customer, subscription, status, until, renews, updatedAt }
 // and lango:cus:<customer> = <id>, so a notice from Stripe finds its account.
 //
-// Settings: STRIPE_SECRET_KEY turns payments on. The price is EXPO_PUBLIC_PRO_PRICE_USD (default 20), the
+// Settings: STRIPE_SECRET_KEY turns payments on. The price is EXPO_PUBLIC_PRO_PRICE_USD (default 19.99), the
 // same setting the app is built with. Stripe's page always shows the amount that is really charged.
 import { env, fetchWithTimeout } from './util.js';
 import { kvGet, kvSet, kvDel } from './kv.js';
@@ -15,7 +15,7 @@ export const billingReady = () => Boolean(key());
 
 export function priceCents() {
   const n = Number(process.env.EXPO_PUBLIC_PRO_PRICE_USD);
-  const usd = Number.isFinite(n) && n > 0 && n <= 500 ? n : 20;
+  const usd = Number.isFinite(n) && n > 0 && n <= 500 ? n : 19.99;
   return Math.round(usd * 100);
 }
 

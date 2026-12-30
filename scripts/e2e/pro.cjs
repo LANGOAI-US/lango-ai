@@ -74,7 +74,7 @@ const user = (sessions, lang = 'en') => ({ profile: { name: 'Sam', goal: 'casual
     await p.goto(`${URL0}/pro`); await p.waitForTimeout(1500);
     const t = await text(p);
     check('the Pro page says 7 free days are left', /7 free days left/.test(t), t.slice(0, 300));
-    check('it shows the price, $20 a month', /\$20/.test(t) && /a month/.test(t));
+    check('it shows the price, $19.99 a month', /\$19\.99/.test(t) && /a month/.test(t));
     check('signed out: it offers an account first', /Create an account to subscribe/.test(t));
     check('opening Home and the Pro page calls the server 0 times', calls.length === 0, calls);
     await shot(p, 'pro-free-days');
@@ -135,10 +135,10 @@ const user = (sessions, lang = 'en') => ({ profile: { name: 'Sam', goal: 'casual
     await p.getByPlaceholder('At least 8 characters').fill('a long password');
     await p.getByRole('button', { name: 'Create account' }).click(); await p.waitForTimeout(2500);
     check('after signing up it comes back to the Pro page', at(p).startsWith('/pro'), at(p));
-    check('which now offers "Subscribe for $20 a month"', /Subscribe for \$20 a month/.test(await text(p)));
+    check('which now offers "Subscribe for $19.99 a month"', /Subscribe for \$19.99 a month/.test(await text(p)));
     await shot(p, 'pro-subscribe');
     calls.length = 0;
-    await p.getByText('Subscribe for $20 a month').click();
+    await p.getByText('Subscribe for $19.99 a month').click();
     await p.waitForURL(/paid=cs_test_fake1/, { timeout: 8000 }).catch(() => {});
     await p.waitForTimeout(1800);
     let t = await text(p);
@@ -186,7 +186,7 @@ const user = (sessions, lang = 'en') => ({ profile: { name: 'Sam', goal: 'casual
     const ar = await phone({ data: user([], 'ar'), pro: OVER, lang: 'ar', width: 320 });
     await ar.p.goto(`${URL0}/pro`); await ar.p.waitForTimeout(2500);
     const side = await ar.p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-    check('Arabic at 320 px: no sideways scrolling, price shown', side <= 1 && /\$20/.test(await text(ar.p)), side);
+    check('Arabic at 320 px: no sideways scrolling, price shown', side <= 1 && /\$19\.99/.test(await text(ar.p)), side);
     await shot(ar.p, 'pro-arabic-320');
     await ar.ctx.close();
   }

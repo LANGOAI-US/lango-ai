@@ -7,7 +7,7 @@ without them nothing is locked and nothing about Pro is shown.
 
 | | Free plan | Lango Pro |
 | --- | --- | --- |
-| Price | 0 | `EXPO_PUBLIC_PRO_PRICE_USD` a month (default 20) |
+| Price | 0 | `EXPO_PUBLIC_PRO_PRICE_USD` a month (default 19.99) |
 | Recordings | 3 a day (`FREE_RECORDINGS_PER_DAY`) | no limit |
 | Practice of your own mistakes, records, progress | yes | yes |
 | Rehearsal as a call | no (text rehearsal is free) | yes |
@@ -24,7 +24,7 @@ the app after the paywall is turned on. Santa stays free.
 2. In Vercel, add these settings and deploy again:
    - `STRIPE_SECRET_KEY`: the secret key from Stripe (start with the test key, `sk_test_...`).
    - `EXPO_PUBLIC_PAYWALL=on`: shows Pro in the app and applies the free plan's limits.
-   - Optional: `EXPO_PUBLIC_PRO_PRICE_USD` (for example `19.99`) and `EXPO_PUBLIC_PRO_TRIAL_DAYS`.
+   - Optional: `EXPO_PUBLIC_PRO_PRICE_USD` (for example `24.99`) and `EXPO_PUBLIC_PRO_TRIAL_DAYS`.
 3. In Stripe, add a webhook to `https://<the site>/api/account` for the events
    `checkout.session.completed`, `customer.subscription.updated` and `customer.subscription.deleted`.
    No signing secret is needed: Lango uses only the id of a notice and reads the event again from Stripe

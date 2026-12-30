@@ -7,8 +7,8 @@ import { FREE_RECORDINGS_PER_DAY, GRACE_MS, PRICE_USD, TRIAL_DAYS, allowed, leve
 const DAY = 86400000;
 const NOW = new Date(2026, 11, 25, 15, 0, 0).getTime();
 
-test('the offer: 20 dollars a month, 7 free days, 3 recordings a day when free', () => {
-  assert.equal(PRICE_USD, 20);
+test('the offer: 19.99 dollars a month, 7 free days, 3 recordings a day when free', () => {
+  assert.equal(PRICE_USD, 19.99);
   assert.equal(TRIAL_DAYS, 7);
   assert.equal(FREE_RECORDINGS_PER_DAY, 3);
   assert.equal(priceLabel(20), '$20');
@@ -138,7 +138,7 @@ test('subscribe, confirm, manage, and a cancellation notice from Stripe', async 
     assert.match(c.json.url, /^https:\/\/checkout\.stripe\.com\//);
     const sent = s.calls[0].body!;
     assert.equal(sent.get('mode'), 'subscription');
-    assert.equal(sent.get('line_items[0][price_data][unit_amount]'), '2000');
+    assert.equal(sent.get('line_items[0][price_data][unit_amount]'), '1999');
     assert.equal(sent.get('line_items[0][price_data][currency]'), 'usd');
     assert.equal(sent.get('line_items[0][price_data][recurring][interval]'), 'month');
     assert.equal(sent.get('client_reference_id'), a.id);
