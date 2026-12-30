@@ -2113,4 +2113,7 @@ export const AR: Record<string, string> = {
   "Shirt": "قميص",
   "Suit": "بدلة",
   "Casual wear": "ملابس يومية",
+  "The free plan has {n} recordings a day, up to {m} minutes each.": "الخطة المجانية فيها {n} تسجيلات في اليوم، كل واحد حتى {m} دقائق.",
+  "{n} recordings a day of up to {m} minutes, with your corrections": "{n} تسجيلات في اليوم حتى {m} دقائق لكل واحد، مع تصحيحاتك",
+  "Less than a minute left. A free recording is up to {m} minutes long.": "باقي أقل من دقيقة. التسجيل المجاني مدته حتى {m} دقائق.",
 };

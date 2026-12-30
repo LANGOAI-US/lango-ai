@@ -8,7 +8,7 @@ without them nothing is locked and nothing about Pro is shown.
 | | Free plan | Lango Pro |
 | --- | --- | --- |
 | Price | 0 | `EXPO_PUBLIC_PRO_PRICE_USD` a month (default 19.99) |
-| Recordings | 3 a day (`FREE_RECORDINGS_PER_DAY`) | no limit |
+| Recordings | 5 a day (`FREE_RECORDINGS_PER_DAY`), each up to 5 minutes (`FREE_RECORDING_MAX_SEC`) | no limit a day; one recording up to 12 minutes (6 on Safari), the size of one upload |
 | Practice of your own mistakes, records, progress | yes | yes |
 | Rehearsal as a call | no (text rehearsal is free) | yes |
 | Live Coach | no | yes |

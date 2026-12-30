@@ -90,19 +90,20 @@ const user = (sessions, lang = 'en') => ({ profile: { name: 'Sam', goal: 'casual
   const OVER = { firstSeen: Date.now() - 10 * DAY };
   console.log('2. The free plan after the free days');
   {
-    const two = await phone({ data: user([voice('a', 1000), voice('b', 2000), voice('old', 2 * DAY)]), pro: OVER });
+    const two = await phone({ data: user([voice('a', 1000), voice('b', 2000), voice('c', 3000), voice('d', 4000), voice('old', 2 * DAY)]), pro: OVER });
     await two.p.goto(`${URL0}/practice`); await two.p.waitForTimeout(1500);
     await two.p.getByLabel('Start recording').click(); await two.p.waitForTimeout(1200);
-    check('2 recordings today: the third still starts', at(two.p).startsWith('/practice') && await two.p.getByLabel('Stop recording').count() > 0, at(two.p));
+    check('4 recordings today: the fifth still starts', at(two.p).startsWith('/practice') && await two.p.getByLabel('Stop recording').count() > 0, at(two.p));
     await two.ctx.close();
 
-    const { p, ctx, calls } = await phone({ data: user([voice('a', 1000), voice('b', 2000), voice('c', 3000)]), pro: OVER });
+    const { p, ctx, calls } = await phone({ data: user([voice('a', 1000), voice('b', 2000), voice('c', 3000), voice('d', 4000), voice('e', 5000)]), pro: OVER });
     await p.goto(`${URL0}/practice`); await p.waitForTimeout(1500);
     await p.getByLabel('Start recording').click(); await p.waitForTimeout(1500);
     let t = await text(p);
-    check('3 recordings today: the tap opens the Pro page instead', at(p).startsWith('/pro'), at(p));
-    check('and says why, and that tomorrow is free again', /You have made your 3 recordings for today/.test(t), t.slice(0, 400));
+    check('5 recordings today: the tap opens the Pro page instead', at(p).startsWith('/pro'), at(p));
+    check('and says why, and that tomorrow is free again', /You have made your 5 recordings for today/.test(t), t.slice(0, 400));
     check('the free days are said to be over', /Your 7 free days are over/.test(t));
+    check('the free plan is described as 5 recordings a day of up to 5 minutes', /5 recordings a day, up to 5 minutes each/.test(t), t.slice(300, 800));
     await shot(p, 'pro-limit-reached');
     await p.goto(`${URL0}/learn`); await p.waitForTimeout(1500);
     check('Practice (your own mistakes) still opens', at(p).startsWith('/learn'), at(p));
@@ -127,7 +128,7 @@ const user = (sessions, lang = 'en') => ({ profile: { name: 'Sam', goal: 'casual
       confirm: async (b) => (b.session === 'cs_test_fake1' ? { plan: { pro: true, until: Date.now() + 30 * DAY, renews: true, status: 'active' } } : { status: 404, body: { error: 'That payment could not be found.' } }),
       portal: async () => ({ url: `${URL0}/pro?portal=1` }),
     };
-    const { p, ctx, calls, errs } = await phone({ data: user([voice('a', 1000), voice('b', 2000), voice('c', 3000)]), pro: OVER, server });
+    const { p, ctx, calls, errs } = await phone({ data: user([voice('a', 1000), voice('b', 2000), voice('c', 3000), voice('d', 4000), voice('e', 5000)]), pro: OVER, server });
     await p.goto(`${URL0}/pro`); await p.waitForTimeout(1500);
     await p.getByText('Create an account to subscribe').click(); await p.waitForTimeout(1500);
     check('the button leads to the account page', at(p).startsWith('/account'), at(p));
@@ -153,7 +154,7 @@ const user = (sessions, lang = 'en') => ({ profile: { name: 'Sam', goal: 'casual
     check('"Manage or cancel" is offered instead of Subscribe', /Manage or cancel/.test(t) && !/Subscribe for/.test(t));
     await p.goto(`${URL0}/practice`); await p.waitForTimeout(1500);
     await p.getByLabel('Start recording').click(); await p.waitForTimeout(1200);
-    check('with Pro a fourth recording today starts', at(p).startsWith('/practice') && await p.getByLabel('Stop recording').count() > 0, at(p));
+    check('with Pro a sixth recording today starts', at(p).startsWith('/practice') && await p.getByLabel('Stop recording').count() > 0, at(p));
     check('no page errors', errs.length === 0, errs);
     await ctx.close();
   }

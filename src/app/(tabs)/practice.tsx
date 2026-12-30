@@ -29,9 +29,10 @@ import { openTextCoach, prettyNumber, TEXT_NUMBER } from '@/lib/linq';
 import { ensureAiConsent } from '@/lib/consent';
 import { hasNewNative } from '@/lib/liveSpeech';
 import { useT } from '@/lib/useT';
-import { mayUse } from '@/lib/planState';
+import { currentLevel, mayUse } from '@/lib/planState';
+import { FREE_RECORDING_MAX_MIN, recordingMaxSec } from '@/lib/plan';
 import { useReducedMotion } from '@/lib/useReducedMotion';
-import { LONG_BPS, LONG_MAX_SEC, LONG_WARN_SEC } from '@/lib/recordingLimit';
+import { LONG_BPS, LONG_MAX_SEC } from '@/lib/recordingLimit';
 import { dirIcon, ltr, startSpace, tr } from '@/lib/i18n';
 
 // Browsers keep the mic in the background; phones need an app build with the recording service.
@@ -157,7 +158,7 @@ export default function Practice() {
 
   // No time limit. A recording only ends by itself when it is about as large as one upload can carry.
   useEffect(() => {
-    if (recording && seconds >= LONG_MAX_SEC) stop();
+    if (recording && seconds >= maxSec) stop();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [seconds, recording]);
 
@@ -169,9 +170,13 @@ export default function Practice() {
   const idea = usePlanned ? planned : prompts[(planned ? promptIdx - 1 : promptIdx) % prompts.length];
   const sampleList = samplesFor(target);
 
+  // How long this take may run. The free plan's shorter limit is set when a take starts.
+  const [maxSec, setMaxSec] = useState(LONG_MAX_SEC);
   async function start() {
     // The free plan has a few recordings a day (src/lib/plan.ts). Over that, the tap opens the Pro page.
     if (!mayUse('record', sessions)) { router.push({ pathname: '/pro', params: { from: 'record' } }); return; }
+    // Decided on this tap and kept for the whole take: a free recording is shorter (src/lib/plan.ts).
+    setMaxSec(recordingMaxSec(currentLevel(), LONG_MAX_SEC));
     setProblem(null);
     setMismatch(null);
     // No request when the screen opens: whether voice coaching is up is asked on the first tap
@@ -360,7 +365,7 @@ export default function Practice() {
               <View style={styles.recStatus}>
                 <Ionicons name="information-circle-outline" size={14} color={colors.inkSoft} />
                 <T size={12} color={colors.inkSoft} style={{ flexShrink: 1 }}>
-                  {seconds >= LONG_WARN_SEC ? t('Less than a minute left. This recording will finish by itself.') : BACKGROUND_OK ? t('Recording. It keeps going if you lock your screen or switch apps.') : t('Recording. Keep Lango open until you finish.')}
+                  {seconds >= maxSec - 60 ? (maxSec < LONG_MAX_SEC ? t('Less than a minute left. A free recording is up to {m} minutes long.', { m: FREE_RECORDING_MAX_MIN }) : t('Less than a minute left. This recording will finish by itself.')) : BACKGROUND_OK ? t('Recording. It keeps going if you lock your screen or switch apps.') : t('Recording. Keep Lango open until you finish.')}
                 </T>
               </View>
               <Pressable onPress={() => stop(true)} style={{ marginTop: 6, padding: 8 }} accessibilityRole="button">

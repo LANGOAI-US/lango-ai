@@ -2,15 +2,20 @@
 // (mocked: no real payment service is called).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { FREE_RECORDINGS_PER_DAY, GRACE_MS, PRICE_USD, TRIAL_DAYS, allowed, levelOf, priceLabel, recordingsToday, trialDaysLeft } from '../src/lib/plan.ts';
+import { FREE_RECORDING_MAX_SEC, recordingMaxSec, FREE_RECORDINGS_PER_DAY, GRACE_MS, PRICE_USD, TRIAL_DAYS, allowed, levelOf, priceLabel, recordingsToday, trialDaysLeft } from '../src/lib/plan.ts';
 
 const DAY = 86400000;
 const NOW = new Date(2026, 11, 25, 15, 0, 0).getTime();
 
-test('the offer: 19.99 dollars a month, 7 free days, 3 recordings a day when free', () => {
+test('the offer: 19.99 dollars a month, 7 free days, 5 recordings a day of 5 minutes when free', () => {
   assert.equal(PRICE_USD, 19.99);
   assert.equal(TRIAL_DAYS, 7);
-  assert.equal(FREE_RECORDINGS_PER_DAY, 3);
+  assert.equal(FREE_RECORDINGS_PER_DAY, 5);
+  assert.equal(FREE_RECORDING_MAX_SEC, 300);
+  assert.equal(recordingMaxSec('free', 720), 300);
+  assert.equal(recordingMaxSec('free', 200), 200);
+  assert.equal(recordingMaxSec('trial', 720), 720);
+  assert.equal(recordingMaxSec('pro', 360), 360);
   assert.equal(priceLabel(20), '$20');
   assert.equal(priceLabel(19.99), '$19.99');
 });
@@ -35,10 +40,10 @@ test('a paid month is Pro, with three days of grace for a phone that was offline
   assert.equal(levelOf({ firstSeen: old, server: null }, NOW), 'free');
 });
 
-test('free: three recordings a day, no call, no Live Coach; the free days and Pro open everything', () => {
+test('free: five recordings a day, no call, no Live Coach; the free days and Pro open everything', () => {
   assert.equal(allowed('record', 'free', 0), true);
-  assert.equal(allowed('record', 'free', 2), true);
-  assert.equal(allowed('record', 'free', 3), false);
+  assert.equal(allowed('record', 'free', 4), true);
+  assert.equal(allowed('record', 'free', 5), false);
   assert.equal(allowed('call', 'free'), false);
   assert.equal(allowed('live', 'free'), false);
   for (const level of ['trial', 'pro'] as const) {

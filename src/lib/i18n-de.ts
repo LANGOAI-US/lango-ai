@@ -2075,4 +2075,7 @@ export const DE: Record<string, string> = {
   "Shirt": "Hemd",
   "Suit": "Anzug",
   "Casual wear": "Freizeitlook",
+  "The free plan has {n} recordings a day, up to {m} minutes each.": "Der kostenlose Plan hat {n} Aufnahmen pro Tag, jede bis zu {m} Minuten.",
+  "{n} recordings a day of up to {m} minutes, with your corrections": "{n} Aufnahmen pro Tag bis zu {m} Minuten, mit deinen Korrekturen",
+  "Less than a minute left. A free recording is up to {m} minutes long.": "Weniger als eine Minute übrig. Eine kostenlose Aufnahme dauert bis zu {m} Minuten.",
 };

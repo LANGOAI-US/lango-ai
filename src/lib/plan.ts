@@ -14,7 +14,10 @@ export const PRICE_USD = num(process.env.EXPO_PUBLIC_PRO_PRICE_USD, 19.99, 500) 
 export const TRIAL_DAYS = Math.floor(num(process.env.EXPO_PUBLIC_PRO_TRIAL_DAYS, 7, 90));
 /** Recordings a day on the free plan. Practising your own mistakes is never counted. */
 // Both limits are checked on the device only. The server does not count yet (see docs/SUBSCRIPTION.md).
-export const FREE_RECORDINGS_PER_DAY = 3;
+export const FREE_RECORDINGS_PER_DAY = 5;
+/** The longest one recording may be on the free plan, in seconds. The free days and Pro keep the technical limit. */
+export const FREE_RECORDING_MAX_SEC = 300;
+export const FREE_RECORDING_MAX_MIN = Math.round(FREE_RECORDING_MAX_SEC / 60);
 /** The paywall is off unless this is "on": until then nothing is locked and nothing about Pro is shown. */
 export const PAYWALL_SETTING = process.env.EXPO_PUBLIC_PAYWALL === 'on';
 
@@ -82,4 +85,9 @@ export function recordingsToday(sessions: Pick<Session, 'createdAt' | 'source' |
 export function allowed(feature: Feature, level: Level, usedToday = 0): boolean {
   if (level !== 'free') return true;
   return feature === 'record' && usedToday < FREE_RECORDINGS_PER_DAY;
+}
+
+/** How long one recording may run: the free plan's own limit, never more than what one upload can carry. */
+export function recordingMaxSec(level: Level, technicalMaxSec: number): number {
+  return level === 'free' ? Math.min(FREE_RECORDING_MAX_SEC, technicalMaxSec) : technicalMaxSec;
 }
