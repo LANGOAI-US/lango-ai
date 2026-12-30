@@ -57,7 +57,7 @@ export default function Welcome() {
   const start = async () => {
     await saveProfile(info());
     announce();
-    // A new learner sees how Lango works (short slides), then meets Santa, then turns on the Live Coach.
+    // A new learner sees how Lango works (short slides), then meets Santa in the holiday season, then turns on the Live Coach.
     router.replace(profile ? '/home' : { pathname: '/intro', params: { first: '1' } });
   };
 
@@ -69,7 +69,7 @@ export default function Welcome() {
     router.replace('/demo');
   };
 
-  // One question at a time: name, language, native language. Santa asks about goals next, by voice.
+  // One question at a time: name, language, native language. In the holiday season Santa asks about goals next, by voice.
   const [step, setStep] = useState(0);
   const STEPS = 3;
   const next = () => { if (step < STEPS - 1) setStep(step + 1); else start(); };
