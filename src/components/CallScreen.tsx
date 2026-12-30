@@ -26,7 +26,7 @@ import { ensureAiConsent, hasAiConsent } from '@/lib/consent';
 import { useMicHold } from '@/lib/liveCoach';
 import { meetingOf } from '@/lib/meetings';
 import { grow, levelOf } from '@/lib/recorderMeter';
-import { VOICES, briefOf, liveScenarios, mirrorOf, mirrorScenario, type Scenario, type VoiceKey } from '@/lib/scenarios';
+import { DEFAULT_LOOK, VOICES, briefOf, liveScenarios, mirrorOf, mirrorScenario, type Scenario, type VoiceKey } from '@/lib/scenarios';
 import { useStore } from '@/lib/store';
 import { talkSession, type TalkMsg } from '@/lib/talkSession';
 import { colors, radius } from '@/lib/theme';
@@ -88,7 +88,9 @@ export default function CallScreen() {
   const cast: Cast | null = useMemo(() => {
     // The learner's mirror: their own cartoon, as a friendly coach who gets to know them (src/lib/mirror.ts).
     if (scene === 'mirror') {
-      return mirror ? { key: 'custom', title: t('Talking with my mirror'), name: t('Mirror'), role: t('Your mirror'), voice: mirror.voice, custom: mirrorScenario(mirror) } : null;
+      // Without a saved mirror (opened from a link, or before it was saved) the call still works, with the starting look.
+      const m = mirror || { look: DEFAULT_LOOK, voice: 'maya' as const, at: 0 };
+      return { key: 'custom', title: t('Talking with my mirror'), name: t('Mirror'), role: t('Your mirror'), voice: m.voice, custom: mirrorScenario(m) };
     }
     if (scene === 'custom') {
       const s = liveScenarios(scenarios).find((x) => x.id === sid);
