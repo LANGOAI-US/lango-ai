@@ -6,7 +6,7 @@
 // practise yet it offers a talk, which finds mistakes to practise; with mistakes it sits by the first card.
 import { useEffect, useMemo, useState } from 'react';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -84,6 +84,9 @@ export default function MistakesHub() {
   const insets = useSafeAreaInsets();
   const { learning, profile } = useStore();
   const hasMirror = !!mirrorOf(profile?.mirror);
+  // On a short phone the first card's start button must stay on the first screen: the mirror is left out there.
+  const { height } = useWindowDimensions();
+  const roomForMirror = height >= 700;
   const { target } = usePracticeLanguage();
   const [now] = useState(() => Date.now());
   const score = useMemo(() => scoreOf(learning, statusOf, target), [learning, target]);
@@ -180,10 +183,12 @@ export default function MistakesHub() {
                 })}
               </ScrollView>
 
-              {/* The mirror keeps the learner company by the first card. */}
-              <View style={{ marginTop: 14 }}>
-                <MirrorSays size={56} text={t("Let's practise this together.")} />
-              </View>
+              {/* The mirror keeps the learner company by the first card (on phones tall enough for both). */}
+              {roomForMirror ? (
+                <View style={{ marginTop: 14 }}>
+                  <MirrorSays size={56} text={t("Let's practise this together.")} />
+                </View>
+              ) : null}
 
               {/* The card comes right under them: one tap and the practice has begun. */}
               <Pressable onPress={() => start(0)} accessibilityRole="button" accessibilityLabel={`${t('Start practising')}. ${said ? `${said}. ` : ''}${cards === 1 ? t('1 card') : t('{n} cards', { n: cards })}`} style={({ pressed }) => [styles.card, styles.hero, { marginTop: 14, transform: [{ scale: pressed ? 0.985 : 1 }] }]}>
