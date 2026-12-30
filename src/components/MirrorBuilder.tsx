@@ -17,7 +17,7 @@ import { DEFAULT_LOOK, VOICES, mirrorOf, type VoiceKey } from '@/lib/scenarios';
 import { canPickPhoto, pickPhoto } from '@/lib/photo';
 import { FriendlyError, mirrorLook } from '@/lib/api';
 import { ensureAiConsent } from '@/lib/consent';
-import { speak, stopSpeaking } from '@/lib/voice';
+import { speak, stopSpeaking, useSpeaker, useVoiceReady } from '@/lib/voice';
 import { usePracticeLanguage } from '@/lib/usePractice';
 import { useStore } from '@/lib/store';
 import { useReducedMotion } from '@/lib/useReducedMotion';
@@ -68,6 +68,8 @@ export function MirrorBuilder({ first, onTalk, onLater }: { first: boolean; onTa
   const { height } = useWindowDimensions();
   const { profile, patchProfile } = useStore();
   const { target } = usePracticeLanguage();
+  const voiceReady = useVoiceReady(target);
+  const { playingKey, loadingKey } = useSpeaker();
   const face = useFace();
   // The cartoon stops moving while another screen (the call) covers this one.
   const focused = useIsFocused();
@@ -85,17 +87,23 @@ export function MirrorBuilder({ first, onTalk, onLater }: { first: boolean; onTa
   const drawn = face ? face.fullLook({ ...look, mood: 'friendly' }, name, gender) : null;
   // A short pop on the cartoon every time a part changes, so the change is noticed.
   const [pop] = useState(() => new Animated.Value(1));
-  const firstLook = useRef(true);
+  const lastLook = useRef(look);
+  const reducedNow = useRef(reduced);
+  useEffect(() => { reducedNow.current = reduced; }, [reduced]);
   useEffect(() => {
-    if (firstLook.current) { firstLook.current = false; return; }
-    if (reduced) return;
+    // Only a real change of a part pops, not coming back from the call.
+    if (lastLook.current === look) return;
+    lastLook.current = look;
+    if (reducedNow.current) return;
     pop.setValue(0.94);
     Animated.spring(pop, { toValue: 1, friction: 4, tension: 160, useNativeDriver: true }).start();
-  }, [look, pop, reduced]);
+  }, [look, pop]);
   useEffect(() => () => stopSpeaking(), []);
 
-  // The stage keeps about a third of the screen; the rest is for the choices and the buttons.
-  const stageH = Math.round(Math.max(210, Math.min(330, height * 0.36)));
+  // The stage keeps about a third of a tall screen and shrinks on short ones (an iPhone SE in Safari with its
+  // toolbars is about 460 px), so at least one row of choices always stays in view.
+  const stageH = Math.round(Math.max(140, Math.min(330, height * 0.36, (height - 340) * 0.62)));
+  const tall = height >= 720;
   const size = Math.round((stageH - 24) * (240 / 280));
   const set = (patch: LookHint) => { tap(); setLook((l) => ({ ...l, ...patch })); };
   const room = face && drawn ? face.ROOM[drawn.outfit] : (['#FCE7A8', '#F4B95F'] as [string, string]);
@@ -126,12 +134,12 @@ export function MirrorBuilder({ first, onTalk, onLater }: { first: boolean; onTa
   };
 
   const save = () => patchProfile({ mirror: { look: { ...look, mood: 'friendly' }, voice, at: Date.now(), ...(fromPhoto ? { fromPhoto: true } : null) } });
-  const talk = () => { tap(); stopSpeaking(); save(); onTalk(); };
+  const talk = () => { stopSpeaking(); save(); onTalk(); };
 
   /** One choice shown as the learner's own cartoon with that part. */
   // Plain functions, not components, so a change redraws the choices without remounting them.
-  const thumb = (key: string, { patch, label, on, onPress }: { patch: LookHint; label: string; on: boolean; onPress: () => void }) => (
-    <Pressable key={key} onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={label} style={({ pressed }) => [styles.thumb, on && styles.thumbOn, { opacity: pressed ? 0.85 : 1 }]}>
+  const thumb = (key: string, { patch, label, on, onPress, toggle }: { patch: LookHint; label: string; on: boolean; onPress: () => void; toggle?: boolean }) => (
+    <Pressable key={key} onPress={onPress} accessibilityRole={toggle ? 'switch' : 'button'} accessibilityState={toggle ? { checked: on } : { selected: on }} accessibilityLabel={label} style={({ pressed }) => [styles.thumb, on && styles.thumbOn, { opacity: pressed ? 0.85 : 1 }]}>
       <View style={[styles.thumbArt, { backgroundColor: room[0] }]}>
         {face ? <face.CallCharacter look={face.fullLook({ ...look, ...patch, mood: 'friendly' }, name, gender)} gender={gender} size={58} reduced /> : null}
       </View>
@@ -143,6 +151,8 @@ export function MirrorBuilder({ first, onTalk, onLater }: { first: boolean; onTa
       <View style={[styles.swatchIn, { backgroundColor: color }]} />
     </Pressable>
   );
+
+  const privacyLine = <T size={11} color={colors.inkSoft} style={styles.privacy}>{t('Your photo is sent once to our AI to pick the cartoon\'s skin tone, hair, beard and glasses. The photo is not saved.')}</T>;
 
   const options = () => {
     if (!face) return <ActivityIndicator color={colors.brand} style={{ marginTop: 30 }} />;
@@ -161,7 +171,7 @@ export function MirrorBuilder({ first, onTalk, onLater }: { first: boolean; onTa
         return (
           <View style={styles.grid}>
             {face.BEARD.map((b) => thumb(b, { patch: { beard: b }, label: t(BEARD_LABEL[b]), on: (look.beard || 'none') === b, onPress: () => set({ beard: b }) }))}
-            {thumb('glasses', { patch: { glasses: !look.glasses }, label: t(look.glasses ? 'No glasses' : 'Glasses'), on: false, onPress: () => set({ glasses: !look.glasses }) })}
+            {thumb('glasses', { patch: { glasses: true }, label: t('Glasses'), on: !!look.glasses, toggle: true, onPress: () => set({ glasses: !look.glasses }) })}
           </View>
         );
       case 'age':
@@ -176,17 +186,25 @@ export function MirrorBuilder({ first, onTalk, onLater }: { first: boolean; onTa
               const on = voice === v.key;
               return (
                 <View key={v.key} style={[styles.voice, on && styles.voiceOn]}>
-                  <Pressable onPress={() => { tap(); setVoice(v.key); }} accessibilityRole="button" accessibilityState={{ selected: on }} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                  <Pressable onPress={() => { tap(); setVoice(v.key); }} accessibilityRole="radio" accessibilityState={{ checked: on }} accessibilityLabel={`${v.name}, ${t(v.about)}`} style={{ flex: 1, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                     <Ionicons name={on ? 'radio-button-on' : 'radio-button-off'} size={20} color={on ? colors.brand : colors.inkFaint} />
                     <View style={{ flex: 1 }}>
                       <T w="semibold" size={14}>{v.name}</T>
                       <T size={12} color={colors.inkSoft}>{t(v.about)}</T>
                     </View>
                   </Pressable>
-                  {/* Hearing a voice is one tap, and says a fixed line: nothing of the learner's is sent. */}
-                  <Pressable onPress={() => { tap(); speak(`mirror-voice-${v.key}`, VOICE_SAMPLE[target], target, v.key); }} hitSlop={8} accessibilityRole="button" accessibilityLabel={t('Hear {name}', { name: v.name })} style={styles.hear}>
-                    <Ionicons name="volume-high" size={18} color={colors.brand} />
-                  </Pressable>
+                  {/* Hearing a voice is one tap, and says a fixed line: nothing of the learner's is sent. Hidden when
+                      no voice is available here; a spinner while it loads (a second tap then does nothing), stop while it plays. */}
+                  {voiceReady ? (() => {
+                    const key = `mirror-voice-${v.key}`;
+                    const loading = loadingKey === key;
+                    const playing = playingKey === key;
+                    return (
+                      <Pressable onPress={() => { tap(); if (loading) return; if (playing) stopSpeaking(); else speak(key, VOICE_SAMPLE[target], target, v.key); }} accessibilityRole="button" accessibilityLabel={t(playing ? 'Stop' : 'Hear {name}', { name: v.name })} style={styles.hear}>
+                        {loading ? <ActivityIndicator size="small" color={colors.brand} /> : <Ionicons name={playing ? 'stop' : 'volume-high'} size={18} color={colors.brand} />}
+                      </Pressable>
+                    );
+                  })() : null}
                 </View>
               );
             })}
@@ -197,7 +215,15 @@ export function MirrorBuilder({ first, onTalk, onLater }: { first: boolean; onTa
 
   return (
     <Screen>
-      <Header title={t('My mirror')} onBack={first ? undefined : onLater} />
+      <Header
+        title={t('My mirror')}
+        onBack={first ? undefined : onLater}
+        right={
+          <Pressable onPress={() => { tap(); if (!first) save(); stopSpeaking(); onLater(); }} accessibilityRole="button" style={styles.headBtn}>
+            <T w="semibold" size={14} color={colors.brand}>{t(first ? 'Later' : 'Save')}</T>
+          </Pressable>
+        }
+      />
 
       {/* The cartoon stays here, in view, whatever is being changed below. */}
       <View style={styles.stageWrap}>
@@ -220,13 +246,11 @@ export function MirrorBuilder({ first, onTalk, onLater }: { first: boolean; onTa
             <Ionicons name={note.good ? 'checkmark-circle' : 'information-circle'} size={18} color={note.good ? colors.good : colors.grammar} />
             <T size={12} style={{ flex: 1 }}>{note.text}</T>
           </View>
-        ) : canPickPhoto && !fromPhoto ? (
-          <T size={11} color={colors.inkSoft} style={styles.privacy}>{t('Your photo is sent once to our AI to pick the cartoon\'s skin tone, hair, beard and glasses. The photo is not saved.')}</T>
-        ) : null}
+        ) : canPickPhoto && !fromPhoto && tall ? privacyLine : null}
       </View>
 
       {/* One group of parts at a time, so nothing has to be scrolled past to see the result. */}
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.tabs} contentContainerStyle={styles.tabsIn}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.tabs} contentContainerStyle={styles.tabsIn} accessibilityRole="tablist">
         {TABS.map((x) => {
           const on = tab === x.key;
           return (
@@ -238,14 +262,12 @@ export function MirrorBuilder({ first, onTalk, onLater }: { first: boolean; onTa
         })}
       </ScrollView>
       <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.options} showsVerticalScrollIndicator={false}>
+        {canPickPhoto && !fromPhoto && !tall && !note ? <View style={{ marginBottom: 10 }}>{privacyLine}</View> : null}
         {options()}
       </ScrollView>
 
       <View style={[styles.bottom, { paddingBottom: insets.bottom + 12 }]}>
         <Button label={t('Talk with my mirror')} icon="call" onPress={talk} />
-        <Pressable onPress={() => { tap(); if (!first) save(); stopSpeaking(); onLater(); }} hitSlop={8} accessibilityRole="button" style={{ alignSelf: 'center', marginTop: 10, padding: 4 }}>
-          <T w="semibold" size={14} color={colors.inkSoft}>{t(first ? 'Later' : 'Save')}</T>
-        </Pressable>
       </View>
     </Screen>
   );
@@ -257,24 +279,25 @@ const styles = StyleSheet.create({
   glow: { position: 'absolute', top: '8%', backgroundColor: 'rgba(255,255,255,0.45)' },
   aiTag: { position: 'absolute', top: 12, left: 12, backgroundColor: 'rgba(14,15,26,0.65)', borderRadius: 8, paddingHorizontal: 7, paddingVertical: 2 },
   photoTag: { position: 'absolute', top: 12, right: 12, flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: 'rgba(14,15,26,0.55)', borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3 },
-  camera: { position: 'absolute', bottom: 12, right: 12, flexDirection: 'row', alignItems: 'center', gap: 6, height: 40, paddingHorizontal: 14, borderRadius: 20, backgroundColor: colors.brand, ...shadow },
+  camera: { position: 'absolute', bottom: 12, right: 12, flexDirection: 'row', alignItems: 'center', gap: 6, height: 44, paddingHorizontal: 14, borderRadius: 22, backgroundColor: colors.brand, ...shadow },
   note: { flexDirection: 'row', gap: 8, alignItems: 'center', borderRadius: radius.md, padding: 9, marginTop: 8 },
   privacy: { marginTop: 6, textAlign: 'center', lineHeight: 15 },
   tabs: { flexGrow: 0, marginTop: 10 },
   tabsIn: { gap: 8, paddingHorizontal: 16 },
-  tab: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 38, paddingHorizontal: 14, borderRadius: 19, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line },
+  tab: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 44, paddingHorizontal: 14, borderRadius: 22, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line },
   tabOn: { backgroundColor: colors.brand, borderColor: colors.brand },
   options: { padding: 16, paddingBottom: 24 },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 14, justifyContent: 'center' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, justifyContent: 'center' },
-  thumb: { width: 96, alignItems: 'center', padding: 6, borderRadius: radius.lg, backgroundColor: colors.card, borderWidth: 2, borderColor: 'transparent', ...shadow },
+  thumb: { width: 88, alignItems: 'center', padding: 6, borderRadius: radius.lg, backgroundColor: colors.card, borderWidth: 2, borderColor: 'transparent', ...shadow },
   thumbOn: { borderColor: colors.brand },
-  thumbArt: { width: 80, height: 80, borderRadius: 40, overflow: 'hidden', alignItems: 'center', justifyContent: 'flex-end' },
+  thumbArt: { width: 74, height: 74, borderRadius: 37, overflow: 'hidden', alignItems: 'center', justifyContent: 'flex-end' },
   swatch: { width: 52, height: 52, borderRadius: 26, borderWidth: 3, borderColor: 'transparent', alignItems: 'center', justifyContent: 'center' },
   swatchOn: { borderColor: colors.brand },
   swatchIn: { width: 42, height: 42, borderRadius: 21 },
   voice: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: radius.md, backgroundColor: colors.card, borderWidth: 2, borderColor: 'transparent' },
   voiceOn: { borderColor: colors.brand },
-  hear: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.brandSoft },
+  hear: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.brandSoft },
+  headBtn: { minHeight: 44, minWidth: 44, paddingHorizontal: 8, alignItems: 'center', justifyContent: 'center' },
   bottom: { paddingHorizontal: 16, paddingTop: 10, borderTopWidth: 1, borderTopColor: colors.line, backgroundColor: colors.bg },
 });
