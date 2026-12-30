@@ -3,7 +3,7 @@
 // they listen and look up when they think, and the mouth follows the real audio of the line being said
 // (speechClock). It is a cartoon of an AI role, never a picture of a real person.
 // Everything except the mouth runs on the native thread on phones. With reduced motion on, only the mouth moves.
-import { useEffect, useMemo, useRef, useState, useId } from 'react';
+import { memo, useEffect, useMemo, useRef, useState, useId } from 'react';
 import { Animated, Easing, Platform, StyleSheet, View } from 'react-native';
 import Svg, { Circle, Defs, Ellipse, G, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { speechClock } from '@/lib/voice';
@@ -61,7 +61,8 @@ function openness(ch: string): number {
   return 0.35;
 }
 
-export function CallCharacter({ look, gender, mood = 'idle', line, lineKey, size = 240, reduced = false }: {
+// Memoised: a screen that redraws once a second while the mic is on does not redraw the face with it.
+export const CallCharacter = memo(function CallCharacter({ look, gender, mood = 'idle', line, lineKey, echo, size = 240, reduced = false }: {
   look: Look;
   /** From the voice chosen for the person, or chosen on My mirror: the face, shoulders and a tie on a suit. */
   gender: 'female' | 'male';
@@ -70,6 +71,9 @@ export function CallCharacter({ look, gender, mood = 'idle', line, lineKey, size
   line?: string;
   /** The speech key of that line (from speakAndWait), so the mouth follows the right audio. */
   lineKey?: string;
+  /** The loudness of the learner's own mic, 0 to 1 (the mirror on a practice card): while the mood is "listening"
+   *  the mouth opens with it, like a mirror. Only this drawing reads it, so nothing is redrawn. */
+  echo?: Animated.Value;
   size?: number;
   reduced?: boolean;
 }) {
@@ -81,8 +85,10 @@ export function CallCharacter({ look, gender, mood = 'idle', line, lineKey, size
   const [gaze] = useState(() => new Animated.Value(0));
   const [mouth] = useState(() => new Animated.Value(0.08));
 
+  // On phones the breath runs on the native thread. In a browser it is a CSS animation (see `breathWeb` below):
+  // a loop driven from JavaScript would cost script on every frame for as long as the face is on screen.
   useEffect(() => {
-    if (reduced) return;
+    if (reduced || !NATIVE) return;
     const loop = Animated.loop(Animated.sequence([
       Animated.timing(breath, { toValue: 1, duration: 1900, easing: Easing.inOut(Easing.sin), useNativeDriver: NATIVE }),
       Animated.timing(breath, { toValue: 0, duration: 1900, easing: Easing.inOut(Easing.sin), useNativeDriver: NATIVE }),
@@ -92,7 +98,8 @@ export function CallCharacter({ look, gender, mood = 'idle', line, lineKey, size
   }, [breath, reduced]);
 
   useEffect(() => {
-    if (reduced) return;
+    // In a browser the blink is a CSS animation too (`blinkWeb`).
+    if (reduced || !NATIVE) return;
     let live = true;
     let timer: ReturnType<typeof setTimeout>;
     const next = () => {
@@ -182,12 +189,24 @@ export function CallCharacter({ look, gender, mood = 'idle', line, lineKey, size
   const rotate = tilt.interpolate({ inputRange: [-1, 1], outputRange: ['-4deg', '5deg'] });
   const browY = brow.interpolate({ inputRange: [0, 1], outputRange: [0, -4 * k] });
   const eyeY = gaze.interpolate({ inputRange: [0, 1], outputRange: [0, -3 * k] });
-  const closed = mouth.interpolate({ inputRange: [0.08, 0.2], outputRange: [1, 0], extrapolate: 'clamp' });
-  const open = mouth.interpolate({ inputRange: [0.08, 0.2], outputRange: [0, 1], extrapolate: 'clamp' });
+  // The learner's own voice (the mirror on a practice card): the mouth takes one of three shapes, and the view is
+  // touched only when the shape changes. Room noise stays a closed mouth.
+  useEffect(() => {
+    if (!echo || mood !== 'listening') return;
+    let shape = 0.08;
+    const id = echo.addListener(({ value }) => {
+      const next = value < 0.3 ? 0.08 : value < 0.6 ? 0.45 : 0.85;
+      if (next !== shape) { shape = next; mouth.setValue(next); }
+    });
+    return () => { echo.removeListener(id); mouth.setValue(0.08); };
+  }, [echo, mood, mouth]);
+  const lips = mouth;
+  const closed = lips.interpolate({ inputRange: [0.08, 0.2], outputRange: [1, 0], extrapolate: 'clamp' });
+  const open = lips.interpolate({ inputRange: [0.08, 0.2], outputRange: [0, 1], extrapolate: 'clamp' });
   const at = (x: number, y: number, w: number, h: number) => ({ position: 'absolute' as const, left: (x - w / 2) * k, top: (y - h / 2) * k, width: w * k, height: h * k });
 
   return (
-    <Animated.View style={{ width: W * k, height: H * k, transform: [{ translateY: bob }] }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+    <Animated.View style={[{ width: W * k, height: H * k }, NATIVE ? { transform: [{ translateY: bob }] } : reduced ? null : styles.breathWeb]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       {/* Shoulders and clothes */}
       <Svg width={W * k} height={H * k} viewBox={`0 0 ${W} ${H}`} style={StyleSheet.absoluteFill}>
         <Defs>
@@ -330,7 +349,7 @@ export function CallCharacter({ look, gender, mood = 'idle', line, lineKey, size
         <Animated.View style={[at(141, 99, 24, browH), { backgroundColor: browColor, borderRadius: 3 * k, transform: [{ translateY: browY }, { rotate: `${-browTilt}deg` }] }]} />
         {/* Eyes */}
         {[99, 141].map((x) => (
-          <Animated.View key={x} style={[at(x, 116, eye.w, eye.h), styles.eye, eyeRadius(x < 120), { transform: [{ scaleY: blink }] }]}>
+          <Animated.View key={x} style={[at(x, 116, eye.w, eye.h), styles.eye, eyeRadius(x < 120), NATIVE ? { transform: [{ scaleY: blink }] } : reduced ? null : styles.blinkWeb]}>
             {/* The coloured iris, its dark pupil and a light spot. */}
             <Animated.View style={{ width: eye.iris * k, height: eye.iris * k, borderRadius: (eye.iris / 2) * k, backgroundColor: iris, alignItems: 'center', justifyContent: 'center', transform: [{ translateY: eyeY }] }}>
               {look.eyeColor !== 'dark' ? <View style={{ width: eye.iris * 0.5 * k, height: eye.iris * 0.5 * k, borderRadius: eye.iris * 0.25 * k, backgroundColor: '#1D1722' }} /> : null}
@@ -358,7 +377,7 @@ export function CallCharacter({ look, gender, mood = 'idle', line, lineKey, size
           </Svg>
         </Animated.View>
         <Animated.View style={[at(120, 152, 30, 22), { alignItems: 'center', justifyContent: 'center', opacity: open }]}>
-          <Animated.View style={[styles.mouth, { width: 26 * k, height: 20 * k, borderRadius: 11 * k, transform: [{ scaleY: mouth }] }]}>
+          <Animated.View style={[styles.mouth, { width: 26 * k, height: 20 * k, borderRadius: 11 * k, transform: [{ scaleY: lips }] }]}>
             <View style={[styles.tongue, { width: 14 * k, height: 7 * k, borderRadius: 4 * k }]} />
           </Animated.View>
         </Animated.View>
@@ -374,9 +393,15 @@ export function CallCharacter({ look, gender, mood = 'idle', line, lineKey, size
       </Animated.View>
     </Animated.View>
   );
-}
+});
 
 const styles = StyleSheet.create({
+  // In a browser the breath and the blink are run by the browser itself. They must be made here, with
+  // StyleSheet.create: react-native-web gives no keyframes to a plain style object, and the face would stay still.
+  // 3 units of the drawing's 280 is 1.07% of its height, at any size.
+  breathWeb: { animationKeyframes: [{ '0%': { transform: 'translateY(0%)' }, '100%': { transform: 'translateY(-1.07%)' } }], animationDuration: '1900ms', animationDirection: 'alternate', animationIterationCount: 'infinite', animationTimingFunction: 'ease-in-out' } as object,
+  // One quick blink in every cycle of a little over four seconds.
+  blinkWeb: { animationKeyframes: [{ '0%': { transform: 'scaleY(1)' }, '93%': { transform: 'scaleY(1)' }, '96%': { transform: 'scaleY(0.1)' }, '100%': { transform: 'scaleY(1)' } }], animationDuration: '4300ms', animationIterationCount: 'infinite', animationTimingFunction: 'linear' } as object,
   eye: { backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   mouth: { backgroundColor: '#7A1F2B', overflow: 'hidden', alignItems: 'center', justifyContent: 'flex-end' },
   tongue: { backgroundColor: '#E2697A', marginBottom: 1 },
