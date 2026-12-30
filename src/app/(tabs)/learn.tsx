@@ -4,7 +4,7 @@
 // them the learner's own recurring mistakes, turned into exercises.
 // Everything shown comes from saved sessions and saved answers. Nothing is loaded from the network
 // here, and no recording is opened until its play button is tapped.
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Pressable, ScrollView, type ScrollViewInstance, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useFocusEffect, usePathname, useRouter } from 'expo-router';
@@ -17,7 +17,6 @@ import { useStore } from '@/lib/store';
 import { usePracticeLanguage } from '@/lib/usePractice';
 import { board, statusOf, whyNext } from '@/lib/skills';
 import { PointsPill } from '@/components/LevelChip';
-import { LevelUp } from '@/components/LevelSheet';
 import { closeLevelUp, levelNews, look, onLevelNews, pendingRise } from '@/lib/levelNews';
 import { POINTS_RIGHT, scoreOf, type League } from '@/lib/score';
 import { useLiveCoach } from '@/lib/liveCoach';
@@ -28,6 +27,9 @@ import { useT } from '@/lib/useT';
 import type { Skill } from '@/lib/types';
 
 /** Follows the address so that Practice itself does not draw again on every page change in the app. */
+// Shown once per new level: its code is fetched when that happens.
+const LevelUp = lazy(() => import('@/components/LevelSheet').then((m) => ({ default: m.LevelUp })));
+
 function LevelWatch({ target, points, league }: { target: string; points: number; league: League }) {
   const here = usePathname() === '/learn';
   useEffect(() => { if (here) look(target, points, league); }, [here, target, points, league]);
@@ -213,7 +215,7 @@ export default function Learn() {
         {/* The live coach lives here now: a conversation is practice too. */}
         <MoreRow icon="chatbubbles" color={colors.brand} title={t('Talk with the live coach')} sub={t('Have a spoken conversation and get corrected as you go.')} onPress={() => router.navigate({ pathname: '/talk', params: { scene: '' } })} />
       </ScrollView>
-      {news.up && !live.on ? <LevelUp league={news.up} onClose={closeLevelUp} onHear={() => { closeLevelUp(); router.push('/records'); }} /> : null}
+      {news.up && !live.on ? <Suspense fallback={null}><LevelUp league={news.up} onClose={closeLevelUp} onHear={() => { closeLevelUp(); router.push('/records'); }} /></Suspense> : null}
     </Screen>
   );
 }

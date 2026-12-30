@@ -3,12 +3,11 @@
 // earned since this pill was last in sight, it shows it once: the old number rolls away, the ring fills to its new
 // place, a light crosses the medal and a note says how many. Counted from saved practice only: nothing here loads,
 // records or calls the network.
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Platform, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { usePathname } from 'expo-router';
 import { T, tap } from './ui';
 import { LevelRing, ringPart } from './Medal';
-import { LevelSheet } from './LevelSheet';
 import { newsEpoch } from '@/lib/levelNews';
 import { standingAt, type Score } from '@/lib/score';
 import { colors, radius, shadow, shadowLg } from '@/lib/theme';
@@ -18,6 +17,8 @@ import { useT } from '@/lib/useT';
 export { Medal, MEDAL } from './Medal';
 
 const NATIVE = Platform.OS !== 'web';
+// The levels open only on a tap, so their code is fetched on that tap and stays out of the first download.
+const LevelSheet = lazy(() => import('./LevelSheet').then((m) => ({ default: m.LevelSheet })));
 
 /** A line of words that changes by rolling: when `roll` changes, the words from before leave upwards and the new
  *  ones come in from below. Any other change (a new language) is simply shown. */
@@ -112,7 +113,7 @@ export function PointsPill({ score, target, tone = 'card', full, hold, style }: 
           <T w="bold" size={13} color={colors.white} numberOfLines={1}>{t('+{n} points', { n: shown.gained })}</T>
         </Animated.View>
       ) : null}
-      {open ? <LevelSheet score={score} onClose={() => setOpen(false)} /> : null}
+      {open ? <Suspense fallback={null}><LevelSheet score={score} onClose={() => setOpen(false)} /></Suspense> : null}
     </View>
   );
 }
