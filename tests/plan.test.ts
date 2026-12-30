@@ -2,7 +2,8 @@
 // (mocked: no real payment service is called).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { FREE_LIVE_SEC_PER_DAY, addLiveSec, dayKey, liveSecToday, FREE_RECORDING_MAX_SEC, recordingMaxSec, FREE_RECORDINGS_PER_DAY, GRACE_MS, PRICE_USD, TRIAL_DAYS, allowed, levelOf, priceLabel, recordingsToday, trialDaysLeft } from '../src/lib/plan.ts';
+import { FREE_LIVE_SEC_PER_DAY, addLiveSec, dayKey, liveSecToday, FREE_RECORDING_MAX_SEC, recordingMaxSec, FREE_RECORDINGS_PER_DAY, GRACE_MS, PRICE_USD, TRIAL_DAYS, allowed, levelOf, priceLabel, recordingsToday, trialDaysLeft, trialNote, YEAR_USD, YEAR_MONTH_USD, YEAR_SAVE_PCT } from '../src/lib/plan.ts';
+import { firstWeek } from '../src/lib/firstWeek.ts';
 
 const DAY = 86400000;
 const NOW = new Date(2026, 11, 25, 15, 0, 0).getTime();
@@ -18,6 +19,42 @@ test('the offer: 19.99 dollars a month, 7 free days, 5 recordings a day of 5 min
   assert.equal(recordingMaxSec('pro', 360), 360);
   assert.equal(priceLabel(20), '$20');
   assert.equal(priceLabel(19.99), '$19.99');
+});
+
+test('the yearly plan: 180 dollars, which is 15 a month and 25 percent less than twelve months', () => {
+  assert.equal(YEAR_USD, 180);
+  assert.equal(YEAR_MONTH_USD, 15);
+  assert.equal(YEAR_SAVE_PCT, 25);
+  assert.equal(priceLabel(YEAR_MONTH_USD), '$15');
+});
+
+test('notes about the free days: two days before the end, then the first week, each until closed', () => {
+  const at = (daysIn: number, more = {}) => trialNote({ firstSeen: NOW - daysIn * DAY, ...more }, NOW);
+  assert.equal(at(0), null);
+  assert.equal(at(4.9), null);
+  assert.equal(at(5.5), 'soon');
+  assert.equal(at(5.5, { notes: { soon: true } }), null);
+  assert.equal(at(6.5), 'week');
+  assert.equal(at(9), 'week');
+  assert.equal(at(9, { notes: { week: true } }), null);
+  assert.equal(at(14.5), null);
+  assert.equal(at(6.5, { server: { pro: true } }), null);
+  assert.equal(trialNote({}, NOW), null);
+});
+
+test('the first week counts only what is stored, inside the week', () => {
+  const s = (createdAt: number, source: string, durationSec: number | null, grammar = 1) => ({ id: String(createdAt), createdAt, source, durationSec, target: 'en', analysis: { grammar: Array.from({ length: grammar }, (_, i) => ({ quote: `We was here ${i}`, fix: `We were here ${i}` })), vocabulary: [], fillers: [], pronunciation: [] } }) as any;
+  const from = NOW - 7 * DAY;
+  const sessions = [s(NOW - DAY, 'voice', 90), s(NOW - 2 * DAY, 'talk', 45, 2), s(NOW - 3 * DAY, 'text', null), s(NOW - 3 * DAY, 'sample', 60), s(NOW - 9 * DAY, 'voice', 600), s(NOW + DAY, 'voice', 600)];
+  const learning = { v: 1, seen: [], skills: [{ attempts: [{ at: NOW - DAY, via: 'voice', ok: true }, { at: NOW - DAY, via: 'repeat', ok: false }, { at: NOW - DAY, via: 'recording', ok: true }, { at: NOW - 20 * DAY, via: 'text', ok: true }] }] } as any;
+  const count = (x: any) => x.analysis.grammar.length;
+  const w = firstWeek(sessions, learning, from, NOW, count);
+  assert.equal(w.recordings, 2);
+  assert.equal(w.minutes, 2);
+  assert.equal(w.answers, 2);
+  assert.equal(w.right, 1);
+  assert.equal(w.corrections, 4);
+  assert.deepEqual(firstWeek([], undefined, from, NOW, count), { recordings: 0, minutes: 0, corrections: 0, answers: 0, right: 0 });
 });
 
 test('the free days count from the first day and then end', () => {
@@ -170,6 +207,17 @@ test('subscribe, confirm, manage, and a cancellation notice from Stripe', async 
     const twice = await a.call({ action: 'checkout', token: a.token, email: a.email }, { origin: 'https://lango-ai-alpha.vercel.app' });
     assert.equal(twice.json.url, c.json.url);
     assert.equal(s.calls.filter((x) => x.method === 'POST' && x.path === '/checkout/sessions').length, 1);
+
+    // The yearly plan is its own payment page: 180 dollars, once a year.
+    const year = await a.call({ action: 'checkout', token: a.token, email: a.email, period: 'year' }, { origin: 'https://lango-ai-alpha.vercel.app' });
+    assert.equal(year.status, 200);
+    const posts = s.calls.filter((x) => x.method === 'POST' && x.path === '/checkout/sessions');
+    assert.equal(posts.length, 2);
+    assert.equal(posts[1].body!.get('line_items[0][price_data][unit_amount]'), '18000');
+    assert.equal(posts[1].body!.get('line_items[0][price_data][recurring][interval]'), 'year');
+    // Anything that is not "year" is a month.
+    await a.call({ action: 'checkout', token: a.token, email: a.email, period: 'forever' }, { origin: 'https://lango-ai-alpha.vercel.app' });
+    assert.equal(s.calls.filter((x) => x.method === 'POST' && x.path === '/checkout/sessions').at(-1)!.body!.get('line_items[0][price_data][recurring][interval]'), 'month');
 
     // Someone else's payment cannot be claimed.
     const stolen = await a.call({ action: 'confirm', token: a.token, session: 'cs_test_other1' });

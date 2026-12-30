@@ -10,6 +10,17 @@ const num = (v: string | undefined, fallback: number, max: number) => {
 
 /** Price for one month, in US dollars. Change EXPO_PUBLIC_PRO_PRICE_USD to change it everywhere. */
 export const PRICE_USD = num(process.env.EXPO_PUBLIC_PRO_PRICE_USD, 19.99, 500) || 19.99;
+/**
+ * Price for one year, paid once, in US dollars. Change EXPO_PUBLIC_PRO_YEAR_USD to change it everywhere; 0 means
+ * there is no yearly plan. 180 is 15 a month (the owner's decision, 30 December 2026).
+ */
+export const YEAR_USD = num(process.env.EXPO_PUBLIC_PRO_YEAR_USD, 180, 5000);
+export const HAS_YEAR = YEAR_USD > 0;
+/** What the yearly plan comes to for one month. */
+export const YEAR_MONTH_USD = YEAR_USD / 12;
+/** How much less a year costs than twelve months, in whole percent. 0 when it is not less: then nothing is claimed. */
+export const YEAR_SAVE_PCT = HAS_YEAR ? Math.max(0, Math.round((1 - YEAR_USD / (PRICE_USD * 12)) * 100)) : 0;
+export type Period = 'month' | 'year';
 /** Days of everything, free and without a card, counted from the first day the app is used. 0 turns it off. */
 export const TRIAL_DAYS = Math.floor(num(process.env.EXPO_PUBLIC_PRO_TRIAL_DAYS, 7, 90));
 /** Recordings a day on the free plan. Practising your own mistakes is never counted. */
@@ -52,6 +63,8 @@ export type PlanState = {
   checkedAt?: number;
   /** Seconds the Live Coach listened on one day (`day` is that day on this device, as 2026-12-30). */
   live?: { day: string; sec: number };
+  /** Notes about the free days that the person closed, so they are not shown again. */
+  notes?: { soon?: boolean; week?: boolean };
 };
 
 const DAY = 86400000;
@@ -119,4 +132,19 @@ export function allowed(feature: Feature, level: Level, usedToday = 0): boolean 
 /** How long one recording may run: the free plan's own limit, never more than what one upload can carry. */
 export function recordingMaxSec(level: Level, technicalMaxSec: number): number {
   return level === 'free' ? Math.min(FREE_RECORDING_MAX_SEC, technicalMaxSec) : technicalMaxSec;
+}
+
+/** How many days before the free days end the reminder starts. */
+export const REMIND_DAYS = 2;
+/**
+ * Which note about the free days Home may show. `soon`: two days are left. `week`: the last free day and the
+ * week after it, an invitation to look back at the first week. Each is shown until the person closes it.
+ */
+export function trialNote(plan: PlanState | null | undefined, now: number): 'soon' | 'week' | null {
+  if (TRIAL_DAYS <= 0 || plan?.firstSeen == null || plan.server?.pro) return null;
+  const end = plan.firstSeen + TRIAL_DAYS * DAY;
+  const left = trialDaysLeft(plan, now);
+  if (left === 1 || (left === 0 && now - end < 7 * DAY)) return plan.notes?.week ? null : 'week';
+  if (left > 1 && left <= REMIND_DAYS) return plan.notes?.soon ? null : 'soon';
+  return null;
 }

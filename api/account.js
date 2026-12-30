@@ -8,7 +8,7 @@
 // POST { action: 'delete', token }                       -> { ok } (removes the account and its data)
 //
 // Lango Pro (see _lib/billing.js; here because the hosting plan allows twelve functions and this is the twelfth):
-// POST { action: 'checkout', token, email?, lang? }      -> { url }   Stripe's payment page
+// POST { action: 'checkout', token, email?, lang?, period? }      -> { url }   Stripe's payment page
 // POST { action: 'confirm', token, session }             -> { plan }  after coming back from that page
 // POST { action: 'plan', token }                         -> { plan }
 // POST { action: 'portal', token }                       -> { url }   Stripe's page to manage or cancel
@@ -138,7 +138,7 @@ export default async function handler(req, res) {
       if (b.action === 'confirm') return send(res, 200, { plan: await confirmCheckout(id, b.session) });
       if (b.action === 'portal') return send(res, 200, await openPortal(id, origin));
       const email = String(b.email || '').trim().toLowerCase().slice(0, 120);
-      return send(res, 200, await startCheckout({ id, email: EMAIL_RE.test(email) ? email : '', origin, lang: String(b.lang || '').slice(0, 2) }));
+      return send(res, 200, await startCheckout({ id, email: EMAIL_RE.test(email) ? email : '', origin, lang: String(b.lang || '').slice(0, 2), period: b.period === 'year' ? 'year' : 'month' }));
     }
     if (b.action === 'push') {
       const data = b.data && typeof b.data === 'object' ? b.data : null;

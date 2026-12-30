@@ -75,7 +75,13 @@ export default function Profile() {
 
         {/* 1. Who you are. Each choice opens on tap and shows its current value while closed. */}
         <Card style={{ alignItems: 'center', paddingVertical: 22, marginTop: 14 }}>
-          <Avatar name={profile.name} photo={profile.photo} size={80} />
+          {/* A subscriber's picture has a gold ring and a PRO mark. Only with a subscription the server confirmed. */}
+          {pro.on && pro.ready && pro.level === 'pro' ? (
+            <View style={{ alignItems: 'center' }}>
+              <View style={styles.proRing}><Avatar name={profile.name} photo={profile.photo} size={80} ring={false} /></View>
+              <View style={styles.proMark}><T w="extrabold" size={11} color={colors.ink}>PRO</T></View>
+            </View>
+          ) : <Avatar name={profile.name} photo={profile.photo} size={80} />}
           {canPickPhoto ? (
             <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
               <Chip label={t(profile.photo ? 'Change photo' : 'Add a photo')} icon="camera" onPress={async () => { const p = await pickPhoto(); if (p) patchProfile({ photo: p }); }} />
@@ -99,9 +105,9 @@ export default function Profile() {
             first thing on the page without being in the way of practice. Hidden while the paywall is off. */}
         {pro.on ? (
           <View style={{ marginTop: 10, marginBottom: -4 }}><Row
-            icon="sparkles"
-            color={pro.level === 'pro' ? colors.good : colors.brand}
-            bg={pro.level === 'pro' ? colors.goodSoft : colors.brandSoft}
+            icon={pro.level === 'pro' ? 'diamond' : 'sparkles'}
+            color={pro.level === 'pro' ? colors.ink : colors.brand}
+            bg={pro.level === 'pro' ? colors.gold : colors.brandSoft}
             title={t('Lango Pro')}
             sub={!pro.ready ? undefined : pro.level === 'pro' ? t('Lango Pro is on.') : pro.level === 'trial' ? t('Free days: everything is open') : t('No daily limits, and rehearsal calls')}
             onPress={() => router.push('/pro')}
@@ -343,6 +349,8 @@ function Row({ icon, color, bg, title, sub, onPress }: { icon: keyof typeof Ioni
 }
 
 const styles = StyleSheet.create({
+  proRing: { padding: 3, borderRadius: 50, borderWidth: 3, borderColor: colors.gold },
+  proMark: { marginTop: -10, backgroundColor: colors.gold, borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 2, borderWidth: 2, borderColor: colors.white },
   page: { padding: 20, paddingBottom: 48, width: '100%', maxWidth: 720, alignSelf: 'center' },
   metric: { paddingBottom: 12, marginBottom: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
   grid: { flexDirection: 'row' },

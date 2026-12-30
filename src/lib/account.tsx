@@ -79,9 +79,9 @@ export async function signOut() {
 /* Lango Pro. Each of these follows a tap (or the return from the payment page that a tap opened). */
 
 /** The address of Stripe's payment page for this account. */
-export async function proCheckout(): Promise<string> {
+export async function proCheckout(period: 'month' | 'year' = 'month'): Promise<string> {
   if (!account) throw new FriendlyError('Please sign in again.', 'signed_out');
-  const r = await apiPost<{ url: string }>('/api/account', { action: 'checkout', token: account.token, email: account.email, lang: getLang() }, 30000);
+  const r = await apiPost<{ url: string }>('/api/account', { action: 'checkout', token: account.token, email: account.email, lang: getLang(), period }, 30000);
   return r.url;
 }
 

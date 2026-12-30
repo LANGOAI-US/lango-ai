@@ -1,11 +1,11 @@
-// Lango Pro: a monthly subscription paid through Stripe Checkout. No Stripe library: a few REST calls.
+// Lango Pro: a subscription, by the month or by the year, paid through Stripe Checkout. No Stripe library: a few REST calls.
 // The card never touches Lango: the person pays on Stripe's own page and manages or cancels there too.
 //
 // What is stored per account: lango:sub:<id> = { customer, subscription, status, until, renews, updatedAt }
 // and lango:cus:<customer> = <id>, so a notice from Stripe finds its account.
 //
 // Settings: STRIPE_SECRET_KEY turns payments on. The price is EXPO_PUBLIC_PRO_PRICE_USD (default 19.99), the
-// same setting the app is built with. Stripe's page always shows the amount that is really charged.
+// same setting the app is built with; a year is EXPO_PUBLIC_PRO_YEAR_USD (default 180, 0 for no yearly plan). Stripe's page always shows the amount that is really charged.
 import { env, fetchWithTimeout } from './util.js';
 import { kvGet, kvSet, kvDel } from './kv.js';
 
@@ -16,6 +16,14 @@ export const billingReady = () => Boolean(key());
 export function priceCents() {
   const n = Number(process.env.EXPO_PUBLIC_PRO_PRICE_USD);
   const usd = Number.isFinite(n) && n > 0 && n <= 500 ? n : 19.99;
+  return Math.round(usd * 100);
+}
+
+/** The yearly price in cents. 0: there is no yearly plan. The same setting the app is built with. */
+export function yearCents() {
+  const v = process.env.EXPO_PUBLIC_PRO_YEAR_USD;
+  const n = Number(v);
+  const usd = v != null && v !== '' && Number.isFinite(n) && n >= 0 && n <= 5000 ? n : 180;
   return Math.round(usd * 100);
 }
 
@@ -127,7 +135,11 @@ export async function readPlan(id) {
 const LOCALES = { en: 'en', ar: 'auto', fr: 'fr', es: 'es', de: 'de' };
 
 /** Opens Stripe's payment page for this account. Answers with its address. */
-export async function startCheckout({ id, email, origin, lang }) {
+export async function startCheckout({ id, email, origin, lang, period }) {
+  // A year is charged only when it was asked for and a yearly price exists; anything else is a month.
+  const year = period === 'year' && yearCents() > 0;
+  const cents = year ? yearCents() : priceCents();
+  const interval = year ? 'year' : 'month';
   const sub = await kvGet(subKey(id));
   if (planOf(sub)?.pro) throw new BillingError('You already have Lango Pro.', 409, 'already_pro');
   // A known customer: ask Stripe itself, in case a payment was made that is not stored here yet.
@@ -138,14 +150,14 @@ export async function startCheckout({ id, email, origin, lang }) {
   }
   // A second tap, or a second device, within half an hour gets the same payment page, which can be paid once.
   const open = await kvGet(openKey(id));
-  if (open?.url && open.cents === priceCents() && Date.now() - open.at < 30 * 60000) return { url: open.url };
+  if (open?.url && open.cents === cents && (open.interval || 'month') === interval && Date.now() - open.at < 30 * 60000) return { url: open.url };
   const s = await stripe('/checkout/sessions', 'POST', {
     mode: 'subscription',
     client_reference_id: id,
     ...(sub?.customer ? { customer: sub.customer } : email ? { customer_email: email } : null),
     line_items: [{
       quantity: 1,
-      price_data: { currency: 'usd', unit_amount: priceCents(), recurring: { interval: 'month' }, product_data: { name: 'Lango Pro' } },
+      price_data: { currency: 'usd', unit_amount: cents, recurring: { interval }, product_data: { name: 'Lango Pro' } },
     }],
     subscription_data: { metadata: { uid: id } },
     locale: LOCALES[lang] || 'auto',
@@ -153,7 +165,7 @@ export async function startCheckout({ id, email, origin, lang }) {
     cancel_url: `${origin}/pro?paid=no`,
   });
   if (!s.url) throw new BillingError('The payment service could not do that. Please try again.');
-  await kvSet(openKey(id), { url: s.url, at: Date.now(), cents: priceCents() }).catch(() => {});
+  await kvSet(openKey(id), { url: s.url, at: Date.now(), cents, interval }).catch(() => {});
   return { url: s.url };
 }
 

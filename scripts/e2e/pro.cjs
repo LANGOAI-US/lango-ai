@@ -147,10 +147,11 @@ const user = (sessions, lang = 'en') => ({ profile: { name: 'Sam', goal: 'casual
   console.log('3. Subscribing: account, payment page (faked), back, Pro is on');
   {
     let paid = false;
+    let asked = '';
     const server = {
       // The opening sync is slow and was answered from before the payment was stored.
       pull: async () => { const was = paid; await new Promise((r) => setTimeout(r, was ? 2500 : 0)); return { data: null, updatedAt: 0, plan: null }; },
-      checkout: async () => { paid = true; return { url: `${URL0}/pro?paid=cs_test_fake1` }; },
+      checkout: async (b) => { paid = true; asked = b.period; return { url: `${URL0}/pro?paid=cs_test_fake1` }; },
       confirm: async (b) => (b.session === 'cs_test_fake1' ? { plan: { pro: true, until: Date.now() + 30 * DAY, renews: true, status: 'active' } } : { status: 404, body: { error: 'That payment could not be found.' } }),
       portal: async () => ({ url: `${URL0}/pro?portal=1` }),
     };
@@ -162,13 +163,21 @@ const user = (sessions, lang = 'en') => ({ profile: { name: 'Sam', goal: 'casual
     await p.getByPlaceholder('At least 8 characters').fill('a long password');
     await p.getByRole('button', { name: 'Create account' }).click(); await p.waitForTimeout(2500);
     check('after signing up it comes back to the Pro page', at(p).startsWith('/pro'), at(p));
-    check('which now offers "Subscribe for $19.99 a month"', /Subscribe for \$19.99 a month/.test(await text(p)));
+    let t0 = await text(p);
+    check('the yearly plan is picked first: $15 a month, $180 billed once a year, Save 25%', /Subscribe for \$180 a year/.test(t0) && /\$15 a month/.test(t0) && /\$180 billed once a year/.test(t0) && /Save 25%/.test(t0), t0.slice(0, 500));
+    check('and the words under the button say $180 is charged once a year', /\$180 is charged once a year until you cancel/.test(t0));
     await shot(p, 'pro-subscribe');
+    await p.getByRole('radio', { name: /Monthly/ }).click(); await p.waitForTimeout(400);
+    t0 = await text(p);
+    check('picking Monthly changes the button to "Subscribe for $19.99 a month"', /Subscribe for \$19.99 a month/.test(t0) && /\$19.99 is charged every month/.test(t0) && !/Subscribe for \$180/.test(t0));
+    await shot(p, 'pro-monthly');
+    await p.getByRole('radio', { name: /Yearly/ }).click(); await p.waitForTimeout(400);
     calls.length = 0;
-    await p.getByText('Subscribe for $19.99 a month').click();
+    await p.getByText('Subscribe for $180 a year').click();
     await p.waitForURL(/paid=cs_test_fake1/, { timeout: 8000 }).catch(() => {});
     await p.waitForTimeout(1800);
     let t = await text(p);
+    check('the server was asked for the yearly plan', asked === 'year', asked);
     check('back from the payment page: "Welcome to Lango Pro"', /Welcome to Lango Pro\. Everything is open\./.test(t), t.slice(0, 400));
     check('and the renewal date', /Lango Pro is on\. It renews on/.test(t));
     check('the payment marker left the address', !/paid=/.test(p.url()), p.url());
@@ -178,6 +187,13 @@ const user = (sessions, lang = 'en') => ({ profile: { name: 'Sam', goal: 'casual
     check('the payment was confirmed once', calls.filter((c) => c === 'account:confirm').length === 1, calls);
     await shot(p, 'pro-welcome');
     check('"Manage or cancel" is offered instead of Subscribe', /Manage or cancel/.test(t) && !/Subscribe for/.test(t));
+    await p.goto(`${URL0}/pro`); await p.waitForTimeout(1800);
+    t = await text(p);
+    check('later the page says "You are a Pro member", with no price and no Subscribe', /You are a Pro member/.test(t) && /PRO/.test(t) && !/Subscribe for/.test(t) && !/Yearly/.test(t), t.slice(0, 300));
+    await shot(p, 'pro-member');
+    await p.goto(`${URL0}/profile`); await p.waitForTimeout(1500);
+    check('the profile carries the PRO mark', /\bPRO\b/.test(await text(p)));
+    await shot(p, 'profile-member');
     await p.goto(`${URL0}/practice`); await p.waitForTimeout(1500);
     await p.getByLabel('Start recording').click(); await p.waitForTimeout(1200);
     check('with Pro a sixth recording today starts', at(p).startsWith('/practice') && await p.getByLabel('Stop recording').count() > 0, at(p));
@@ -218,7 +234,48 @@ const user = (sessions, lang = 'en') => ({ profile: { name: 'Sam', goal: 'casual
     await ar.ctx.close();
   }
 
+  console.log('6. The free days: a reminder two days before they end, and the first week looked back at');
+  {
+    const two = await phone({ data: user([voice('a', 1000)]), pro: { firstSeen: Date.now() - 5.5 * DAY } });
+    await two.p.goto(`${URL0}/home`); await two.p.waitForTimeout(2500);
+    let t = await text(two.p);
+    check('two days left: Home says so and what the free plan has', /2 free days left/.test(t) && /5 recordings and 15 minutes of Live Coach a day/.test(t), t.slice(0, 300));
+    check('the reminder asked nothing of the server', two.calls.length === 0, two.calls);
+    await shot(two.p, 'home-two-days');
+    await two.p.getByLabel('Close').first().click(); await two.p.waitForTimeout(500);
+    await two.p.reload(); await two.p.waitForTimeout(2500);
+    check('closed once, it does not come back', !/2 free days left/.test(await text(two.p)));
+    await two.ctx.close();
+
+    const early = await phone({ data: user([voice('a', 1000)]), pro: { firstSeen: Date.now() - 2 * DAY } });
+    await early.p.goto(`${URL0}/home`); await early.p.waitForTimeout(2500);
+    check('with five days left Home shows no note', !/free days left/.test(await text(early.p)) && !/Your first week with Lango/.test(await text(early.p)));
+    await early.ctx.close();
+
+    // Two recordings of 9 seconds inside the free week (one correction each), and one from before it.
+    const w = await phone({ data: user([voice('a', 1 * DAY), voice('b', 3 * DAY), voice('old', 20 * DAY)]), pro: { firstSeen: Date.now() - 7.5 * DAY } });
+    await w.p.goto(`${URL0}/home`); await w.p.waitForTimeout(2500);
+    check('the week is over: Home invites to look back at it', /Your first week with Lango/.test(await text(w.p)));
+    await shot(w.p, 'home-week');
+    await w.p.getByText('Your first week with Lango').click(); await w.p.waitForTimeout(2000);
+    t = await text(w.p);
+    check('it opens the summary on the Pro page', at(w.p).startsWith('/pro') && /Times you spoke/.test(t), at(w.p));
+    check('with the real numbers: 2 times spoken, 2 corrections (the older recording is not counted)', /\b2\s*\n?\s*Times you spoke/.test(t) && /\b2\s*\n?\s*Corrections you got/.test(t), t.slice(0, 600));
+    check('and Pro is offered under it', /Subscribe for|Create an account to subscribe/.test(t));
+    check('the summary asked nothing of the server', w.calls.length === 0, w.calls);
+    await shot(w.p, 'pro-week');
+    await w.p.goto(`${URL0}/home`); await w.p.waitForTimeout(2000);
+    check('once opened, the invitation is gone from Home', !/Your first week with Lango/.test(await text(w.p)));
+    await w.ctx.close();
+
+    const none = await phone({ pro: { firstSeen: Date.now() - 7.5 * DAY } });
+    await none.p.goto(`${URL0}/pro?from=week`); await none.p.waitForTimeout(2000);
+    t = await text(none.p);
+    check('someone who recorded nothing is told so, with no numbers made up', /You did not record this week/.test(t) && !/Times you spoke/.test(t), t.slice(0, 300));
+    await none.ctx.close();
+  }
+
   console.log(`${n - bad} of ${n} checks passed${bad ? `, ${bad} FAILED` : ''}`);
   await browser.close(); srv.close();
   process.exit(bad ? 1 : 0);
-})().catch((e) => { console.error('crashed:', e.message.split('\n')[0]); srv.close(); process.exit(1); });
+})().catch((e) => { console.error('crashed:', e.stack.split('\n').slice(0, 4).join(' | ')); srv.close(); process.exit(1); });

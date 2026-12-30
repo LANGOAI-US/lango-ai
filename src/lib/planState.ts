@@ -4,7 +4,7 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { FREE_LIVE_SEC_PER_DAY, PAYWALL_SETTING, addLiveSec, allowed, levelOf, liveSecToday, recordingMaxSec, recordingsToday, trialDaysLeft, type Feature, type Level, type PlanState, type ServerPlan } from './plan';
+import { FREE_LIVE_SEC_PER_DAY, PAYWALL_SETTING, addLiveSec, allowed, levelOf, liveSecToday, recordingMaxSec, recordingsToday, trialDaysLeft, trialNote, type Feature, type Level, type PlanState, type ServerPlan } from './plan';
 import type { Session } from './types';
 
 /**
@@ -24,6 +24,8 @@ type View = {
   plan: PlanState; on: boolean; level: Level; daysLeft: number;
   /** false until the device's storage was read: show no plan before that, it would be a guess. */
   ready: boolean;
+  /** A note about the free days for Home, or null. */
+  note: 'soon' | 'week' | null;
   /** The renewal date is in the future and the last payment went through, so it can be shown as a fact. */
   dateKnown: boolean;
 };
@@ -32,10 +34,11 @@ const viewOf = (): View => {
   const s = state.server;
   return {
     plan: state, on: PAYWALL_ON, ready: loaded, level: PAYWALL_ON ? levelOf(state, now) : 'pro', daysLeft: trialDaysLeft(state, now),
+    note: PAYWALL_ON && loaded ? trialNote(state, now) : null,
     dateKnown: !!s?.pro && !!s.until && s.until > now && s.status !== 'past_due',
   };
 };
-let view: View = { plan: state, on: PAYWALL_ON, ready: false, level: PAYWALL_ON ? 'free' : 'pro', daysLeft: 0, dateKnown: false };
+let view: View = { plan: state, on: PAYWALL_ON, ready: false, level: PAYWALL_ON ? 'free' : 'pro', daysLeft: 0, note: null, dateKnown: false };
 const emit = () => { view = viewOf(); listeners.forEach((l) => l()); };
 const persist = () => { AsyncStorage.setItem(KEY, JSON.stringify(state)).catch(() => {}); };
 
@@ -128,4 +131,12 @@ export function liveLeftSec(): number {
   const now = Date.now();
   if (levelOf(state, now) !== 'free') return Infinity;
   return Math.max(0, FREE_LIVE_SEC_PER_DAY - liveSecToday(state, now));
+}
+
+/** The person closed a note about the free days (or opened what it pointed to): it is not shown again. */
+export function closeNote(which: 'soon' | 'week') {
+  if (!loaded || state.notes?.[which]) return;
+  state = { ...state, notes: { ...state.notes, [which]: true } };
+  persist();
+  emit();
 }
