@@ -191,6 +191,7 @@ export default function Profile() {
           sub={t(profile.voiceId ? (profile.voiceId.on ? 'Voice recognition: on' : 'Voice recognition: off') : 'Teach Lango your voice, so it coaches only you')}
           onPress={() => router.push('/voice')}
         />
+        <Row icon="happy-outline" color={colors.brand} bg={colors.brandSoft} title={t('My mirror')} sub={t(profile.mirror ? 'Talk with your own cartoon' : 'Make a cartoon that looks like you, and talk with it')} onPress={() => router.push('/mirror')} />
         {/* Santa is only around in the holiday season (src/lib/season.ts). What he learned stays above all year. */}
         {santaInSeason() ? <Row icon="snow-outline" color={colors.brand} bg={colors.brandSoft} title={t(profile.santa ? 'Talk with Santa again' : 'Meet Santa')} onPress={() => router.push('/santa')} /> : null}
 

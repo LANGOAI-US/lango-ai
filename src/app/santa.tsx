@@ -15,6 +15,6 @@ export default function Santa() {
   const giveUp = () => (first === '1' ? router.replace({ pathname: '/live-coach', params: { first: '1' } }) : !router.canGoBack() ? router.replace('/home') : router.back());
   // Decided once when the screen opens, so a call that runs past midnight on 7 January is never cut off.
   const [inSeason] = useState(santaInSeason);
-  if (!inSeason) return <Redirect href={first === '1' ? { pathname: '/live-coach', params: { first: '1' } } : '/home'} />;
+  if (!inSeason) return <Redirect href={first === '1' ? { pathname: '/mirror', params: { first: '1' } } : '/home'} />;
   return <LazyScreen load={load} props={NONE} background="#EC2D5E" onGiveUp={giveUp} />;
 }

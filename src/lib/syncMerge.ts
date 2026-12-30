@@ -129,8 +129,12 @@ export function mergeData(local: SyncData, remote: SyncData | null): SyncData {
   const winner = newer(local.profile, remote.profile);
   // Scenarios written on either device are all kept, whichever profile was edited last.
   const scenarios = mergeScenarios(local.profile?.scenarios, remote.profile?.scenarios);
+  // The learner's mirror made on either device is kept: the one changed last, whichever profile was edited last.
+  const lm = local.profile?.mirror;
+  const rm = remote.profile?.mirror;
+  const mirror = lm && rm ? ((Number(rm.at) || 0) > (Number(lm.at) || 0) ? rm : lm) : lm || rm || undefined;
   const profile = winner
-    ? { ...winner, ...(scenarios ? { scenarios } : null), reminder: local.profile?.reminder ?? null, voiceId: local.profile?.voiceId, voicePromptOff: local.profile?.voicePromptOff, aiConsent: Math.max(local.profile?.aiConsent || 0, remote.profile?.aiConsent || 0) || undefined, guideSeen: local.profile?.guideSeen || remote.profile?.guideSeen || undefined, ...consents(local.profile, remote.profile) }
+    ? { ...winner, ...(scenarios ? { scenarios } : null), ...(mirror ? { mirror } : null), reminder: local.profile?.reminder ?? null, voiceId: local.profile?.voiceId, voicePromptOff: local.profile?.voicePromptOff, aiConsent: Math.max(local.profile?.aiConsent || 0, remote.profile?.aiConsent || 0) || undefined, guideSeen: local.profile?.guideSeen || remote.profile?.guideSeen || undefined, ...consents(local.profile, remote.profile) }
     : null;
   return { profile, sessions, mastery };
 }
