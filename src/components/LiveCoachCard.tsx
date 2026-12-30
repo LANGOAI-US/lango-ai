@@ -26,12 +26,12 @@ export function LiveCoachCard() {
   if (!live.on) {
     return (
       <View>
-        <Pressable onPress={() => { tap('medium'); turn(true); }} accessibilityRole="button" accessibilityLabel={t('Turn on Lango in your next meeting')} style={({ pressed }) => [styles.off, { transform: [{ scale: pressed ? 0.98 : 1 }] }]}>
+        <Pressable onPress={() => { tap('medium'); turn(true); }} accessibilityRole="button" accessibilityLabel={t('Turn on Live Coach')} style={({ pressed }) => [styles.off, { transform: [{ scale: pressed ? 0.98 : 1 }] }]}>
           {/* A still ring around the button says "this one listens" without an animation that never ends. */}
           <View style={styles.halo}><View style={styles.icon}><Ionicons name="radio" size={24} color={colors.white} /></View></View>
           <View style={{ flex: 1, minWidth: 0 }}>
-            <T w="bold" size={16} style={{ lineHeight: 22 }}>{t('Turn on Lango in your next meeting')}</T>
-            <T size={13} color={colors.inkSoft} style={{ marginTop: 2 }}>{t('Then see how you performed.')}</T>
+            <T w="bold" size={16} style={{ lineHeight: 22 }}>{t('Turn on Live Coach')}</T>
+            <T size={13} color={colors.inkSoft} style={{ marginTop: 2 }}>{t('It listens, then shows your mistakes.')}</T>
             {/* Where it can listen, said before it is turned on. */}
             <T size={11} color={colors.inkFaint} style={{ marginTop: 3 }}>{t(LIVE_WHERE)}</T>
           </View>
