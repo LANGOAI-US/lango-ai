@@ -38,11 +38,13 @@ function useFace(): Face | null {
   return face;
 }
 
-type Tab = 'skin' | 'hair' | 'color' | 'face' | 'age' | 'clothes' | 'voice';
+type Tab = 'you' | 'skin' | 'hair' | 'color' | 'eyes' | 'face' | 'age' | 'clothes' | 'voice';
 const TABS: { key: Tab; label: string; icon: keyof typeof Ionicons.glyphMap }[] = [
+  { key: 'you', label: 'You', icon: 'person-outline' },
   { key: 'skin', label: 'Skin', icon: 'color-palette-outline' },
   { key: 'hair', label: 'Hair', icon: 'cut-outline' },
   { key: 'color', label: 'Color', icon: 'brush-outline' },
+  { key: 'eyes', label: 'Eyes', icon: 'eye-outline' },
   { key: 'face', label: 'Face', icon: 'happy-outline' },
   { key: 'age', label: 'Age', icon: 'hourglass-outline' },
   { key: 'clothes', label: 'Clothes', icon: 'shirt-outline' },
@@ -51,8 +53,12 @@ const TABS: { key: Tab; label: string; icon: keyof typeof Ionicons.glyphMap }[] 
 const HAIR_LABEL: Record<Look['hair'], string> = { short: 'Short', long: 'Long', curly: 'Curly', bald: 'Bald', bun: 'Bun', scarf: 'Headscarf' };
 const COLOR_LABEL: Record<Look['hairColor'], string> = { black: 'Black', brown: 'Brown', blond: 'Blond', red: 'Red', grey: 'Grey', white: 'White' };
 const BEARD_LABEL: Record<Look['beard'], string> = { none: 'No beard', short: 'Short beard', full: 'Full beard' };
+const EYES_LABEL: Record<Look['eyes'], string> = { round: 'Round', almond: 'Almond', wide: 'Big', narrow: 'Narrow' };
+const EYE_COLOR_LABEL: Record<Look['eyeColor'], string> = { dark: 'Dark', brown: 'Brown', hazel: 'Hazel', green: 'Green', blue: 'Blue', grey: 'Grey' };
 const AGE_LABEL: Record<Look['age'], string> = { young: 'Young', adult: 'Adult', older: 'Older' };
-const OUTFIT_LABEL: Record<Look['outfit'], string> = { casual: 'Casual wear', shirt: 'Shirt', suit: 'Suit' };
+const OUTFIT_LABEL: Record<Look['outfit'], string> = { casual: 'Sweater', tshirt: 'T-shirt', hoodie: 'Hoodie', shirt: 'Shirt', jacket: 'Jacket', suit: 'Suit', dress: 'Dress', abaya: 'Abaya' };
+const OUTFIT_COLOR_LABEL: Record<NonNullable<Look['outfitColor']>, string> = { red: 'Bright red', pink: 'Pink', orange: 'Orange', yellow: 'Yellow', green: 'Green', teal: 'Teal', blue: 'Blue', purple: 'Purple', black: 'Black', white: 'White' };
+type Sex = 'female' | 'male';
 /** What a voice says when the learner taps to hear it: in the language they practise, the words their mirror would say. */
 const VOICE_SAMPLE: Record<Target, string> = {
   en: "Hi, I'm your mirror. Tell me about your day!",
@@ -76,13 +82,15 @@ export function MirrorBuilder({ first, onTalk, onLater }: { first: boolean; onTa
   const reduced = useReducedMotion() || !focused;
   const mirrorRaw = profile?.mirror;
   const saved = useMemo(() => mirrorOf(mirrorRaw), [mirrorRaw]);
-  const [look, setLook] = useState<LookHint>(() => ({ ...DEFAULT_LOOK, ...(saved?.look || null) }));
+  // A first mirror starts as a woman (the first voice is a woman's), so with long hair.
+  const [look, setLook] = useState<LookHint>(() => ({ ...DEFAULT_LOOK, ...(saved ? null : { hair: 'long' as const }), ...(saved?.look || null) }));
   const [voice, setVoice] = useState<VoiceKey>(() => saved?.voice || 'maya');
   const [fromPhoto, setFromPhoto] = useState(!!saved?.fromPhoto);
-  const [tab, setTab] = useState<Tab>('skin');
+  const [tab, setTab] = useState<Tab>('you');
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<{ text: string; good: boolean } | null>(null);
-  const gender = VOICES.find((v) => v.key === voice)?.gender || 'female';
+  // Chosen on the "You" tab; an older mirror without it follows its voice.
+  const [gender, setGender] = useState<Sex>(() => saved?.gender || VOICES.find((v) => v.key === (saved?.voice || 'maya'))?.gender || 'female');
   const name = profile?.name || '';
   const drawn = face ? face.fullLook({ ...look, mood: 'friendly' }, name, gender) : null;
   // A short pop on the cartoon every time a part changes, so the change is noticed.
@@ -133,22 +141,50 @@ export function MirrorBuilder({ first, onTalk, onLater }: { first: boolean; onTa
     }
   };
 
-  const save = () => patchProfile({ mirror: { look: { ...look, mood: 'friendly' }, voice, at: Date.now(), ...(fromPhoto ? { fromPhoto: true } : null) } });
+  const save = () => patchProfile({ mirror: { look: { ...look, mood: 'friendly' }, voice, gender, at: Date.now(), ...(fromPhoto ? { fromPhoto: true } : null) } });
+  /** Woman or man: the drawing changes, and so do a voice, a hair style and clothes that belonged to the other. */
+  const chooseGender = (g: Sex) => {
+    tap();
+    if (g === gender) return;
+    setGender(g);
+    if (VOICES.find((v) => v.key === voice)?.gender !== g) setVoice(VOICES.find((v) => v.gender === g)!.key);
+    setLook((l) => ({
+      ...l,
+      ...(!fromPhoto && g === 'female' && (l.hair || 'short') === 'short' ? { hair: 'long' as const } : null),
+      ...(!fromPhoto && g === 'male' && (l.hair === 'long' || l.hair === 'bun') ? { hair: 'short' as const } : null),
+      ...(g === 'female' && l.beard && l.beard !== 'none' ? { beard: 'none' as const } : null),
+      ...(g === 'male' && (l.outfit === 'dress' || l.outfit === 'abaya') ? { outfit: 'casual' as const } : null),
+    }));
+  };
   const talk = () => { stopSpeaking(); save(); onTalk(); };
 
   /** One choice shown as the learner's own cartoon with that part. */
   // Plain functions, not components, so a change redraws the choices without remounting them.
-  const thumb = (key: string, { patch, label, on, onPress, toggle }: { patch: LookHint; label: string; on: boolean; onPress: () => void; toggle?: boolean }) => (
-    <Pressable key={key} onPress={onPress} accessibilityRole={toggle ? 'switch' : 'button'} accessibilityState={toggle ? { checked: on } : { selected: on }} accessibilityLabel={label} style={({ pressed }) => [styles.thumb, on && styles.thumbOn, { opacity: pressed ? 0.85 : 1 }]}>
-      <View style={[styles.thumbArt, { backgroundColor: room[0] }]}>
-        {face ? <face.CallCharacter look={face.fullLook({ ...look, ...patch, mood: 'friendly' }, name, gender)} gender={gender} size={58} reduced /> : null}
+  // `close` shows the face up close (for the eyes), the rest shows head and shoulders.
+  const thumb = (key: string, { patch, label, on, onPress, toggle, radio, close, sex = gender }: { patch: LookHint; label: string; on: boolean; onPress: () => void; toggle?: boolean; radio?: boolean; close?: boolean; sex?: Sex }) => (
+    <Pressable key={key} onPress={onPress} accessibilityRole={toggle ? 'switch' : radio ? 'radio' : 'button'} accessibilityState={toggle || radio ? { checked: on } : { selected: on }} accessibilityLabel={label} style={({ pressed }) => [styles.thumb, close && styles.thumbClose, on && styles.thumbOn, { opacity: pressed ? 0.85 : 1 }]}>
+      <View style={[styles.thumbArt, close && styles.thumbArtClose, { backgroundColor: room[0] }]}>
+        {face ? (
+          close ? (
+            // The eyes sit at 116 of the drawing's 240 x 280; at size 170 they land in the middle of the 66 px circle.
+            <View style={{ position: 'absolute', left: 33 - 85, top: 33 - 116 * (170 / 240) }}>
+              <face.CallCharacter look={face.fullLook({ ...look, ...patch, mood: 'friendly' }, name, sex)} gender={sex} size={170} reduced />
+            </View>
+          ) : (
+            <face.CallCharacter look={face.fullLook({ ...look, ...patch, mood: 'friendly' }, name, sex)} gender={sex} size={58} reduced />
+          )
+        ) : null}
       </View>
       <T w={on ? 'semibold' : 'medium'} size={12} numberOfLines={1} color={on ? colors.brand : colors.ink} style={{ marginTop: 4 }}>{label}</T>
     </Pressable>
   );
   const swatch = (key: string, { color, label, on, onPress }: { color: string; label: string; on: boolean; onPress: () => void }) => (
     <Pressable key={key} onPress={onPress} hitSlop={4} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={label} style={[styles.swatch, on && styles.swatchOn]}>
-      <View style={[styles.swatchIn, { backgroundColor: color }]} />
+      {color === 'transparent' ? (
+        <View style={[styles.swatchIn, styles.swatchAuto]}><Ionicons name="sparkles-outline" size={18} color={colors.inkSoft} /></View>
+      ) : (
+        <View style={[styles.swatchIn, { backgroundColor: color }, color === '#F4F4F8' && { borderWidth: 1, borderColor: colors.line }]} />
+      )}
     </Pressable>
   );
 
@@ -167,6 +203,14 @@ export function MirrorBuilder({ first, onTalk, onLater }: { first: boolean; onTa
         ) : (
           <View style={styles.row}>{face.HAIR_COLOR.map((c) => swatch(c, { color: face.HAIR_FILL[c][0], label: t(COLOR_LABEL[c]), on: look.hairColor === c, onPress: () => set({ hairColor: c }) }))}</View>
         );
+      case 'eyes':
+        return (
+          <View style={{ gap: 12 }}>
+            <View style={[styles.grid, { gap: 8 }]}>{face.EYES.map((e) => thumb(e, { patch: { eyes: e }, label: t(EYES_LABEL[e]), on: (look.eyes || 'round') === e, close: true, onPress: () => set({ eyes: e }) }))}</View>
+            <T w="semibold" size={13} color={colors.inkSoft} style={{ textAlign: 'center' }} accessibilityRole="header">{t('Eye color')}</T>
+            <View style={styles.row}>{face.EYE_COLOR.map((c) => swatch(c, { color: face.IRIS[c], label: t(EYE_COLOR_LABEL[c]), on: (look.eyeColor || 'dark') === c, onPress: () => set({ eyeColor: c }) }))}</View>
+          </View>
+        );
       case 'face':
         return (
           <View style={styles.grid}>
@@ -176,13 +220,34 @@ export function MirrorBuilder({ first, onTalk, onLater }: { first: boolean; onTa
         );
       case 'age':
         return <View style={styles.grid}>{face.AGE.map((a) => thumb(a, { patch: { age: a }, label: t(AGE_LABEL[a]), on: (look.age || 'adult') === a, onPress: () => set({ age: a }) }))}</View>;
+      case 'you':
+        return (
+          <View style={styles.grid}>
+            {(['female', 'male'] as const).map((g) => {
+              // Each choice shows the cartoon as it would be after the tap (hair and beard follow as in chooseGender).
+              const hair = !fromPhoto && g === 'female' && (look.hair || 'short') === 'short' ? 'long' : !fromPhoto && g === 'male' && (look.hair === 'long' || look.hair === 'bun') ? 'short' : look.hair;
+              return thumb(g, { patch: { hair, ...(g === 'female' ? { beard: 'none' as const } : null) }, sex: g, label: t(g === 'female' ? 'Woman' : 'Man'), radio: true, on: gender === g, onPress: () => chooseGender(g) });
+            })}
+          </View>
+        );
       case 'clothes':
-        return <View style={styles.grid}>{(['casual', 'shirt', 'suit'] as const).map((o) => thumb(o, { patch: { outfit: o }, label: t(OUTFIT_LABEL[o]), on: (look.outfit || 'casual') === o, onPress: () => set({ outfit: o }) }))}</View>;
+        // The colour first, so it stays in view; then the kinds of clothes, each shown in that colour.
+        return (
+          <View style={{ gap: 14 }}>
+            <View style={styles.row}>
+              {swatch('auto', { color: 'transparent', label: t('Its own colour'), on: !look.outfitColor, onPress: () => set({ outfitColor: undefined }) })}
+              {face.OUTFIT_COLOR.map((c) => swatch(c, { color: face.CLOTH_COLOR[c][0], label: t(OUTFIT_COLOR_LABEL[c]), on: look.outfitColor === c, onPress: () => set({ outfitColor: c }) }))}
+            </View>
+            <View style={[styles.grid, { gap: 8 }]}>
+              {face.OUTFIT.filter((o) => gender === 'female' || (o !== 'dress' && o !== 'abaya')).map((o) => thumb(o, { patch: { outfit: o }, label: t(OUTFIT_LABEL[o]), on: (look.outfit || 'casual') === o, onPress: () => set({ outfit: o }) }))}
+            </View>
+          </View>
+        );
       case 'voice':
         return (
           <View style={{ gap: 8 }}>
             <T size={12} color={colors.inkSoft}>{t('An AI voice. Your mirror never uses your own voice.')}</T>
-            {VOICES.map((v) => {
+            {[...VOICES].sort((a, b) => (a.gender === gender ? 0 : 1) - (b.gender === gender ? 0 : 1)).map((v) => {
               const on = voice === v.key;
               return (
                 <View key={v.key} style={[styles.voice, on && styles.voiceOn]}>
@@ -288,14 +353,18 @@ const styles = StyleSheet.create({
   tab: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 44, paddingHorizontal: 14, borderRadius: 22, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line },
   tabOn: { backgroundColor: colors.brand, borderColor: colors.brand },
   options: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 24 },
-  row: { flexDirection: 'row', flexWrap: 'wrap', gap: 14, justifyContent: 'center' },
+  row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'center' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, justifyContent: 'center' },
   thumb: { width: 88, alignItems: 'center', padding: 6, borderRadius: radius.lg, backgroundColor: colors.card, borderWidth: 2, borderColor: 'transparent', ...shadow },
+  // The eye close-ups: four fit in one row on a 360 px phone, so the colours below stay in view.
+  thumbClose: { width: 76, padding: 3 },
+  thumbArtClose: { width: 66, height: 66, borderRadius: 33 },
   thumbOn: { borderColor: colors.brand },
   thumbArt: { width: 74, height: 74, borderRadius: 37, overflow: 'hidden', alignItems: 'center', justifyContent: 'flex-end' },
-  swatch: { width: 52, height: 52, borderRadius: 26, borderWidth: 3, borderColor: 'transparent', alignItems: 'center', justifyContent: 'center' },
+  swatch: { width: 48, height: 48, borderRadius: 24, borderWidth: 3, borderColor: 'transparent', alignItems: 'center', justifyContent: 'center' },
+  swatchAuto: { borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.inkSoft, alignItems: 'center', justifyContent: 'center' },
   swatchOn: { borderColor: colors.brand },
-  swatchIn: { width: 42, height: 42, borderRadius: 21 },
+  swatchIn: { width: 38, height: 38, borderRadius: 19 },
   voice: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: radius.md, backgroundColor: colors.card, borderWidth: 2, borderColor: 'transparent' },
   voiceOn: { borderColor: colors.brand },
   hear: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.brandSoft },
