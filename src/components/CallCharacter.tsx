@@ -165,6 +165,8 @@ export function CallCharacter({ look, gender, mood = 'idle', line, lineKey, size
         {look.hair === 'long' ? <Path d="M56 112 Q50 40 120 38 Q190 40 184 112 L190 206 Q164 222 152 196 L88 196 Q76 222 50 206 Z" fill={hairB} /> : null}
         {scarf ? <Path d="M54 118 Q48 36 120 34 Q192 36 186 118 Q194 196 166 226 L74 226 Q46 196 54 118 Z" fill={hairB} /> : null}
         <Rect x={101} y={160} width={38} height={52} rx={14} fill={shade} />
+        {/* The chin's shadow on the neck gives the face some depth. */}
+        <Ellipse cx={120} cy={176} rx={20} ry={9} fill="#000000" opacity={0.12} />
         <Path d="M20 280 Q22 216 86 202 L154 202 Q218 216 220 280 Z" fill={`url(#${id}c)`} />
         {look.outfit === 'suit' ? (
           <G>
@@ -203,6 +205,8 @@ export function CallCharacter({ look, gender, mood = 'idle', line, lineKey, size
             <G>
               <Ellipse cx={64} cy={122} rx={9} ry={13} fill={shade} />
               <Ellipse cx={176} cy={122} rx={9} ry={13} fill={shade} />
+              <Ellipse cx={65} cy={123} rx={4} ry={7} fill="#000000" opacity={0.1} />
+              <Ellipse cx={175} cy={123} rx={4} ry={7} fill="#000000" opacity={0.1} />
             </G>
           )}
           <Ellipse cx={120} cy={116} rx={55} ry={63} fill={`url(#${id}f)`} />
@@ -237,6 +241,10 @@ export function CallCharacter({ look, gender, mood = 'idle', line, lineKey, size
             </G>
           ) : null}
           {scarf ? <Path fillRule="evenodd" d="M56 118 Q50 40 120 38 Q190 40 184 118 Q188 184 120 190 Q52 184 56 118 Z M120 66 Q76 66 76 122 Q76 176 120 178 Q164 176 164 122 Q164 66 120 66 Z" fill={`url(#${id}h)`} /> : null}
+          {/* A soft shine on the hair or headscarf, so it reads as hair and not a flat cap. */}
+          {look.hair === 'short' || look.hair === 'long' || look.hair === 'bun' ? <Path d="M84 64 Q110 52 142 58" stroke="#FFFFFF" strokeWidth={6} strokeLinecap="round" fill="none" opacity={0.18} /> : null}
+          {look.hair === 'curly' ? <G fill="#FFFFFF" opacity={0.16}>{[[86, 50], [110, 40], [134, 40], [154, 50]].map(([x, y], i) => <Circle key={i} cx={x} cy={y} r={5} />)}</G> : null}
+          {scarf ? <Path d="M74 70 Q100 46 140 48" stroke="#FFFFFF" strokeWidth={7} strokeLinecap="round" fill="none" opacity={0.2} /> : null}
         </Svg>
         {/* Eyebrows */}
         <Animated.View style={[at(99, 99, 24, 5.5), { backgroundColor: browColor, borderRadius: 3 * k, transform: [{ translateY: browY }, { rotate: `${browTilt}deg` }] }]} />

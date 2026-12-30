@@ -1,22 +1,29 @@
 // "My mirror": the learner makes their own cartoon (src/components/CallCharacter.tsx) and picks the AI voice it
 // speaks with, then talks with it on a call (scene "mirror" in src/components/CallScreen.tsx). The look can come
 // from one photo they choose: it is sent once to the AI, which only picks the cartoon's parts (api/_lib/vision.js),
-// and the photo is not kept. Everything can be changed by hand, and without a photo picker (the phone builds) the
-// look is chosen by hand only. Loaded only when its route opens (src/app/mirror.tsx).
-import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+// and the photo is not kept. Everything can be changed by hand; without a photo picker (the phone builds) the look
+// is chosen by hand only.
+// The cartoon stays in view at the top while the parts are changed below it, one group at a time, and each choice
+// shows the learner's own cartoon with that part, so every change is seen at once. Loaded only when its route opens.
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, Animated, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Button, Card, Chip, Header, Screen, T, tap } from './ui';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useIsFocused } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Button, Header, Screen, T, tap } from './ui';
 import type { Look, LookHint } from '@/lib/look';
 import { DEFAULT_LOOK, VOICES, mirrorOf, type VoiceKey } from '@/lib/scenarios';
 import { canPickPhoto, pickPhoto } from '@/lib/photo';
 import { FriendlyError, mirrorLook } from '@/lib/api';
 import { ensureAiConsent } from '@/lib/consent';
+import { speak, stopSpeaking } from '@/lib/voice';
+import { usePracticeLanguage } from '@/lib/usePractice';
 import { useStore } from '@/lib/store';
 import { useReducedMotion } from '@/lib/useReducedMotion';
 import { useT } from '@/lib/useT';
-import { colors, radius } from '@/lib/theme';
+import { colors, radius, shadow } from '@/lib/theme';
+import type { Target } from '@/lib/target';
 
 // The drawing and its lists of parts (CallCharacter and src/lib/look.ts) load with this screen, as their own file,
 // so they are never part of the app's first download.
@@ -31,28 +38,67 @@ function useFace(): Face | null {
   return face;
 }
 
+type Tab = 'skin' | 'hair' | 'color' | 'face' | 'age' | 'clothes' | 'voice';
+const TABS: { key: Tab; label: string; icon: keyof typeof Ionicons.glyphMap }[] = [
+  { key: 'skin', label: 'Skin', icon: 'color-palette-outline' },
+  { key: 'hair', label: 'Hair', icon: 'cut-outline' },
+  { key: 'color', label: 'Color', icon: 'brush-outline' },
+  { key: 'face', label: 'Face', icon: 'happy-outline' },
+  { key: 'age', label: 'Age', icon: 'hourglass-outline' },
+  { key: 'clothes', label: 'Clothes', icon: 'shirt-outline' },
+  { key: 'voice', label: 'Voice', icon: 'mic-outline' },
+];
 const HAIR_LABEL: Record<Look['hair'], string> = { short: 'Short', long: 'Long', curly: 'Curly', bald: 'Bald', bun: 'Bun', scarf: 'Headscarf' };
 const COLOR_LABEL: Record<Look['hairColor'], string> = { black: 'Black', brown: 'Brown', blond: 'Blond', red: 'Red', grey: 'Grey', white: 'White' };
 const BEARD_LABEL: Record<Look['beard'], string> = { none: 'No beard', short: 'Short beard', full: 'Full beard' };
 const AGE_LABEL: Record<Look['age'], string> = { young: 'Young', adult: 'Adult', older: 'Older' };
+const OUTFIT_LABEL: Record<Look['outfit'], string> = { casual: 'Casual', shirt: 'Shirt', suit: 'Suit' };
+/** What a voice says when the learner taps to hear it: in the language they practise, the words their mirror would say. */
+const VOICE_SAMPLE: Record<Target, string> = {
+  en: "Hi, I'm your mirror. Tell me about your day!",
+  ar: 'مرحباً، أنا مرآتك. احكِ لي عن يومك!',
+  fr: 'Salut, je suis ton miroir. Raconte-moi ta journée !',
+  es: 'Hola, soy tu espejo. ¡Cuéntame cómo fue tu día!',
+  de: 'Hallo, ich bin dein Spiegel. Erzähl mir von deinem Tag!',
+};
 
 export function MirrorBuilder({ first, onTalk, onLater }: { first: boolean; onTalk: () => void; onLater: () => void }) {
   const { t } = useT();
+  const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
   const { profile, patchProfile } = useStore();
+  const { target } = usePracticeLanguage();
   const face = useFace();
   // The cartoon stops moving while another screen (the call) covers this one.
   const focused = useIsFocused();
   const reduced = useReducedMotion() || !focused;
   const mirrorRaw = profile?.mirror;
   const saved = useMemo(() => mirrorOf(mirrorRaw), [mirrorRaw]);
-  const [look, setLook] = useState<LookHint>(() => saved?.look || DEFAULT_LOOK);
+  const [look, setLook] = useState<LookHint>(() => ({ ...DEFAULT_LOOK, ...(saved?.look || null) }));
   const [voice, setVoice] = useState<VoiceKey>(() => saved?.voice || 'maya');
   const [fromPhoto, setFromPhoto] = useState(!!saved?.fromPhoto);
+  const [tab, setTab] = useState<Tab>('skin');
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<{ text: string; good: boolean } | null>(null);
   const gender = VOICES.find((v) => v.key === voice)?.gender || 'female';
-  const drawn = face ? face.fullLook({ ...look, mood: 'friendly' }, profile?.name || '', gender) : null;
+  const name = profile?.name || '';
+  const drawn = face ? face.fullLook({ ...look, mood: 'friendly' }, name, gender) : null;
+  // A short pop on the cartoon every time a part changes, so the change is noticed.
+  const [pop] = useState(() => new Animated.Value(1));
+  const firstLook = useRef(true);
+  useEffect(() => {
+    if (firstLook.current) { firstLook.current = false; return; }
+    if (reduced) return;
+    pop.setValue(0.94);
+    Animated.spring(pop, { toValue: 1, friction: 4, tension: 160, useNativeDriver: true }).start();
+  }, [look, pop, reduced]);
+  useEffect(() => () => stopSpeaking(), []);
+
+  // The stage keeps about a third of the screen; the rest is for the choices and the buttons.
+  const stageH = Math.round(Math.max(210, Math.min(330, height * 0.36)));
+  const size = Math.round((stageH - 24) * (240 / 280));
   const set = (patch: LookHint) => { tap(); setLook((l) => ({ ...l, ...patch })); };
+  const room = face && drawn ? face.ROOM[drawn.outfit] : (['#FCE7A8', '#F4B95F'] as [string, string]);
 
   const fromPicture = async () => {
     tap();
@@ -80,97 +126,155 @@ export function MirrorBuilder({ first, onTalk, onLater }: { first: boolean; onTa
   };
 
   const save = () => patchProfile({ mirror: { look: { ...look, mood: 'friendly' }, voice, at: Date.now(), ...(fromPhoto ? { fromPhoto: true } : null) } });
-  const talk = () => { tap(); save(); onTalk(); };
+  const talk = () => { tap(); stopSpeaking(); save(); onTalk(); };
+
+  /** One choice shown as the learner's own cartoon with that part. */
+  // Plain functions, not components, so a change redraws the choices without remounting them.
+  const thumb = (key: string, { patch, label, on, onPress }: { patch: LookHint; label: string; on: boolean; onPress: () => void }) => (
+    <Pressable key={key} onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={label} style={({ pressed }) => [styles.thumb, on && styles.thumbOn, { opacity: pressed ? 0.85 : 1 }]}>
+      <View style={[styles.thumbArt, { backgroundColor: room[0] }]}>
+        {face ? <face.CallCharacter look={face.fullLook({ ...look, ...patch, mood: 'friendly' }, name, gender)} gender={gender} size={58} reduced /> : null}
+      </View>
+      <T w={on ? 'semibold' : 'medium'} size={12} numberOfLines={1} color={on ? colors.brand : colors.ink} style={{ marginTop: 4 }}>{label}</T>
+    </Pressable>
+  );
+  const swatch = (key: string, { color, label, on, onPress }: { color: string; label: string; on: boolean; onPress: () => void }) => (
+    <Pressable key={key} onPress={onPress} hitSlop={4} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={label} style={[styles.swatch, on && styles.swatchOn]}>
+      <View style={[styles.swatchIn, { backgroundColor: color }]} />
+    </Pressable>
+  );
+
+  const options = () => {
+    if (!face) return <ActivityIndicator color={colors.brand} style={{ marginTop: 30 }} />;
+    switch (tab) {
+      case 'skin':
+        return <View style={styles.row}>{face.SKIN.map((c, i) => swatch(c, { color: c, label: t('Skin tone {n} of 5', { n: i + 1 }), on: (look.skin || 3) === i + 1, onPress: () => set({ skin: (i + 1) as Look['skin'] }) }))}</View>;
+      case 'hair':
+        return <View style={styles.grid}>{face.HAIR.map((h) => thumb(h, { patch: { hair: h }, label: t(HAIR_LABEL[h]), on: look.hair === h, onPress: () => set({ hair: h }) }))}</View>;
+      case 'color':
+        return look.hair === 'bald' || look.hair === 'scarf' ? (
+          <T size={13} color={colors.inkSoft} style={{ textAlign: 'center', marginTop: 16 }}>{t('Hair color does not show with this hair. Pick another hair style to change it.')}</T>
+        ) : (
+          <View style={styles.row}>{face.HAIR_COLOR.map((c) => swatch(c, { color: face.HAIR_FILL[c][0], label: t(COLOR_LABEL[c]), on: look.hairColor === c, onPress: () => set({ hairColor: c }) }))}</View>
+        );
+      case 'face':
+        return (
+          <View style={styles.grid}>
+            {face.BEARD.map((b) => thumb(b, { patch: { beard: b }, label: t(BEARD_LABEL[b]), on: (look.beard || 'none') === b, onPress: () => set({ beard: b }) }))}
+            {thumb('glasses', { patch: { glasses: !look.glasses }, label: t(look.glasses ? 'No glasses' : 'Glasses'), on: false, onPress: () => set({ glasses: !look.glasses }) })}
+          </View>
+        );
+      case 'age':
+        return <View style={styles.grid}>{face.AGE.map((a) => thumb(a, { patch: { age: a }, label: t(AGE_LABEL[a]), on: (look.age || 'adult') === a, onPress: () => set({ age: a }) }))}</View>;
+      case 'clothes':
+        return <View style={styles.grid}>{(['casual', 'shirt', 'suit'] as const).map((o) => thumb(o, { patch: { outfit: o }, label: t(OUTFIT_LABEL[o]), on: (look.outfit || 'casual') === o, onPress: () => set({ outfit: o }) }))}</View>;
+      case 'voice':
+        return (
+          <View style={{ gap: 8 }}>
+            <T size={12} color={colors.inkSoft}>{t('An AI voice. Your mirror never uses your own voice.')}</T>
+            {VOICES.map((v) => {
+              const on = voice === v.key;
+              return (
+                <View key={v.key} style={[styles.voice, on && styles.voiceOn]}>
+                  <Pressable onPress={() => { tap(); setVoice(v.key); }} accessibilityRole="button" accessibilityState={{ selected: on }} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                    <Ionicons name={on ? 'radio-button-on' : 'radio-button-off'} size={20} color={on ? colors.brand : colors.inkFaint} />
+                    <View style={{ flex: 1 }}>
+                      <T w="semibold" size={14}>{v.name}</T>
+                      <T size={12} color={colors.inkSoft}>{t(v.about)}</T>
+                    </View>
+                  </Pressable>
+                  {/* Hearing a voice is one tap, and says a fixed line: nothing of the learner's is sent. */}
+                  <Pressable onPress={() => { tap(); speak(`mirror-voice-${v.key}`, VOICE_SAMPLE[target], target, v.key); }} hitSlop={8} accessibilityRole="button" accessibilityLabel={t('Hear {name}', { name: v.name })} style={styles.hear}>
+                    <Ionicons name="volume-high" size={18} color={colors.brand} />
+                  </Pressable>
+                </View>
+              );
+            })}
+          </View>
+        );
+    }
+  };
 
   return (
     <Screen>
       <Header title={t('My mirror')} onBack={first ? undefined : onLater} />
-      <ScrollView contentContainerStyle={styles.page} showsVerticalScrollIndicator={false}>
-        <T size={14} color={colors.inkSoft} style={{ textAlign: 'center', lineHeight: 21 }}>
-          {t('A cartoon that looks like you, to talk with about your day and your goals. It is a drawing, and it speaks with an AI voice, not yours.')}
-        </T>
 
-        <View style={styles.stage}>
-          {face && drawn ? <face.CallCharacter look={drawn} gender={gender} size={210} reduced={reduced} /> : <View style={{ width: 210, height: 245 }}><ActivityIndicator color={colors.brand} style={{ marginTop: 100 }} /></View>}
+      {/* The cartoon stays here, in view, whatever is being changed below. */}
+      <View style={styles.stageWrap}>
+        <LinearGradient colors={room} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.stage, { height: stageH }]}>
+          <View style={[styles.glow, { width: stageH * 0.86, height: stageH * 0.86, borderRadius: stageH * 0.43 }]} />
+          <Animated.View style={{ transform: [{ scale: pop }] }}>
+            {face && drawn ? <face.CallCharacter look={drawn} gender={gender} size={size} reduced={reduced} /> : <ActivityIndicator color={colors.white} />}
+          </Animated.View>
           <View style={styles.aiTag}><T w="bold" size={11} color={colors.white}>AI</T></View>
-        </View>
-
-        {canPickPhoto ? (
-          <Card style={{ marginTop: 4 }}>
-            <Pressable onPress={fromPicture} disabled={busy} accessibilityRole="button" style={({ pressed }) => [styles.photoBtn, { opacity: pressed || busy ? 0.75 : 1 }]}>
-              {busy ? <ActivityIndicator color={colors.white} /> : <Ionicons name="camera" size={20} color={colors.white} />}
-              <T w="semibold" size={15} color={colors.white}>{t(busy ? 'Making your mirror...' : 'Make it from a photo')}</T>
+          {fromPhoto ? <View style={styles.photoTag}><Ionicons name="image" size={12} color={colors.white} /><T w="semibold" size={11} color={colors.white}>{t('From your photo')}</T></View> : null}
+          {canPickPhoto ? (
+            <Pressable onPress={fromPicture} disabled={busy} accessibilityRole="button" accessibilityLabel={t('Make it from a photo')} style={({ pressed }) => [styles.camera, { opacity: pressed || busy ? 0.8 : 1 }]}>
+              {busy ? <ActivityIndicator color={colors.white} size="small" /> : <Ionicons name="camera" size={18} color={colors.white} />}
+              <T w="semibold" size={13} color={colors.white}>{t(busy ? 'Making your mirror...' : fromPhoto ? 'New photo' : 'From a photo')}</T>
             </Pressable>
-            <T size={12} color={colors.inkSoft} style={{ marginTop: 8, lineHeight: 18 }}>
-              {t('Your photo is sent once to our AI to pick the cartoon\'s skin tone, hair, beard and glasses. The photo is not saved.')}
-            </T>
-          </Card>
-        ) : null}
+          ) : null}
+        </LinearGradient>
         {note ? (
           <View style={[styles.note, { backgroundColor: note.good ? colors.goodSoft : colors.grammarSoft }]} accessibilityLiveRegion="polite">
             <Ionicons name={note.good ? 'checkmark-circle' : 'information-circle'} size={18} color={note.good ? colors.good : colors.grammar} />
-            <T size={13} style={{ flex: 1 }}>{note.text}</T>
+            <T size={12} style={{ flex: 1 }}>{note.text}</T>
           </View>
+        ) : canPickPhoto && !fromPhoto ? (
+          <T size={11} color={colors.inkSoft} style={styles.privacy}>{t('Your photo is sent once to our AI to pick the cartoon\'s skin tone, hair, beard and glasses. The photo is not saved.')}</T>
         ) : null}
+      </View>
 
-        {face ? (
-        <>
-        <T w="bold" size={15} style={styles.label}>{t('Skin tone')}</T>
-        <View style={styles.row}>
-          {face.SKIN.map((c, i) => {
-            const on = (look.skin || 3) === i + 1;
-            return (
-              <Pressable key={c} onPress={() => set({ skin: (i + 1) as Look['skin'] })} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={t('Skin tone {n} of 5', { n: i + 1 })} hitSlop={4} style={[styles.swatch, { backgroundColor: c }, on && styles.swatchOn]} />
-            );
-          })}
-        </View>
-
-        <T w="bold" size={15} style={styles.label}>{t('Hair')}</T>
-        <View style={styles.wrap}>{face.HAIR.map((h) => <Chip key={h} label={t(HAIR_LABEL[h])} active={look.hair === h} onPress={() => set({ hair: h })} />)}</View>
-
-        {look.hair !== 'bald' && look.hair !== 'scarf' ? (
-          <>
-            <T w="bold" size={15} style={styles.label}>{t('Hair color')}</T>
-            <View style={styles.row}>
-              {face.HAIR_COLOR.map((c) => {
-                const on = look.hairColor === c;
-                return <Pressable key={c} onPress={() => set({ hairColor: c })} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={t(COLOR_LABEL[c])} hitSlop={4} style={[styles.swatch, { backgroundColor: face.HAIR_FILL[c][0] }, on && styles.swatchOn]} />;
-              })}
-            </View>
-          </>
-        ) : null}
-
-        <T w="bold" size={15} style={styles.label}>{t('Face')}</T>
-        <View style={styles.wrap}>
-          {face.BEARD.map((b) => <Chip key={b} label={t(BEARD_LABEL[b])} active={(look.beard || 'none') === b} onPress={() => set({ beard: b })} />)}
-          <Chip label={t('Glasses')} icon="glasses-outline" active={!!look.glasses} onPress={() => set({ glasses: !look.glasses })} />
-        </View>
-
-        <T w="bold" size={15} style={styles.label}>{t('Age')}</T>
-        <View style={styles.wrap}>{face.AGE.map((a) => <Chip key={a} label={t(AGE_LABEL[a])} active={(look.age || 'adult') === a} onPress={() => set({ age: a })} />)}</View>
-
-        <T w="bold" size={15} style={styles.label}>{t('Voice')}</T>
-        <T size={12} color={colors.inkSoft} style={{ marginTop: -4, marginBottom: 8 }}>{t('An AI voice. Your mirror never uses your own voice.')}</T>
-        </>
-        ) : null}
-        <View style={styles.wrap}>{VOICES.map((v) => <Chip key={v.key} label={`${v.name} · ${t(v.about)}`} active={voice === v.key} onPress={() => { tap(); setVoice(v.key); }} />)}</View>
-
-        <Button label={t('Talk with my mirror')} icon="call" onPress={talk} style={{ marginTop: 24 }} />
-        <Button label={t(first ? 'Later' : 'Save')} variant="secondary" onPress={() => { if (!first) save(); onLater(); }} style={{ marginTop: 10 }} />
+      {/* One group of parts at a time, so nothing has to be scrolled past to see the result. */}
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.tabs} contentContainerStyle={styles.tabsIn}>
+        {TABS.map((x) => {
+          const on = tab === x.key;
+          return (
+            <Pressable key={x.key} onPress={() => { tap(); setTab(x.key); }} accessibilityRole="tab" accessibilityState={{ selected: on }} style={[styles.tab, on && styles.tabOn]}>
+              <Ionicons name={x.icon} size={16} color={on ? colors.white : colors.inkSoft} />
+              <T w="semibold" size={13} color={on ? colors.white : colors.inkSoft}>{t(x.label)}</T>
+            </Pressable>
+          );
+        })}
       </ScrollView>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.options} showsVerticalScrollIndicator={false}>
+        {options()}
+      </ScrollView>
+
+      <View style={[styles.bottom, { paddingBottom: insets.bottom + 12 }]}>
+        <Button label={t('Talk with my mirror')} icon="call" onPress={talk} />
+        <Pressable onPress={() => { tap(); if (!first) save(); stopSpeaking(); onLater(); }} hitSlop={8} accessibilityRole="button" style={{ alignSelf: 'center', marginTop: 10, padding: 4 }}>
+          <T w="semibold" size={14} color={colors.inkSoft}>{t(first ? 'Later' : 'Save')}</T>
+        </Pressable>
+      </View>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  page: { padding: 20, paddingBottom: 48 },
-  stage: { alignItems: 'center', marginTop: 12, marginBottom: 8 },
-  aiTag: { position: 'absolute', top: 6, right: '22%', backgroundColor: 'rgba(14,15,26,0.7)', borderRadius: 8, paddingHorizontal: 7, paddingVertical: 2 },
-  photoBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 50, borderRadius: radius.md, backgroundColor: colors.brand },
-  note: { flexDirection: 'row', gap: 8, alignItems: 'center', borderRadius: radius.md, padding: 10, marginTop: 10 },
-  label: { marginTop: 18, marginBottom: 8 },
-  row: { flexDirection: 'row', gap: 10, flexWrap: 'wrap' },
-  wrap: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
-  swatch: { width: 40, height: 40, borderRadius: 20, borderWidth: 3, borderColor: 'transparent' },
+  stageWrap: { paddingHorizontal: 16, paddingTop: 10 },
+  stage: { borderRadius: radius.xl, alignItems: 'center', justifyContent: 'flex-end', overflow: 'hidden', ...shadow },
+  glow: { position: 'absolute', top: '8%', backgroundColor: 'rgba(255,255,255,0.45)' },
+  aiTag: { position: 'absolute', top: 12, left: 12, backgroundColor: 'rgba(14,15,26,0.65)', borderRadius: 8, paddingHorizontal: 7, paddingVertical: 2 },
+  photoTag: { position: 'absolute', top: 12, right: 12, flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: 'rgba(14,15,26,0.55)', borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3 },
+  camera: { position: 'absolute', bottom: 12, right: 12, flexDirection: 'row', alignItems: 'center', gap: 6, height: 40, paddingHorizontal: 14, borderRadius: 20, backgroundColor: colors.brand, ...shadow },
+  note: { flexDirection: 'row', gap: 8, alignItems: 'center', borderRadius: radius.md, padding: 9, marginTop: 8 },
+  privacy: { marginTop: 6, textAlign: 'center', lineHeight: 15 },
+  tabs: { flexGrow: 0, marginTop: 10 },
+  tabsIn: { gap: 8, paddingHorizontal: 16 },
+  tab: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 38, paddingHorizontal: 14, borderRadius: 19, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line },
+  tabOn: { backgroundColor: colors.brand, borderColor: colors.brand },
+  options: { padding: 16, paddingBottom: 24 },
+  row: { flexDirection: 'row', flexWrap: 'wrap', gap: 14, justifyContent: 'center' },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, justifyContent: 'center' },
+  thumb: { width: 96, alignItems: 'center', padding: 6, borderRadius: radius.lg, backgroundColor: colors.card, borderWidth: 2, borderColor: 'transparent', ...shadow },
+  thumbOn: { borderColor: colors.brand },
+  thumbArt: { width: 80, height: 80, borderRadius: 40, overflow: 'hidden', alignItems: 'center', justifyContent: 'flex-end' },
+  swatch: { width: 52, height: 52, borderRadius: 26, borderWidth: 3, borderColor: 'transparent', alignItems: 'center', justifyContent: 'center' },
   swatchOn: { borderColor: colors.brand },
+  swatchIn: { width: 42, height: 42, borderRadius: 21 },
+  voice: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: radius.md, backgroundColor: colors.card, borderWidth: 2, borderColor: 'transparent' },
+  voiceOn: { borderColor: colors.brand },
+  hear: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.brandSoft },
+  bottom: { paddingHorizontal: 16, paddingTop: 10, borderTopWidth: 1, borderTopColor: colors.line, backgroundColor: colors.bg },
 });
