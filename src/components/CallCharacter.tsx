@@ -3,14 +3,14 @@
 // they listen and look up when they think, and the mouth follows the real audio of the line being said
 // (speechClock). It is a cartoon of an AI role, never a picture of a real person.
 // Everything except the mouth runs on the native thread on phones. With reduced motion on, only the mouth moves.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, useId } from 'react';
 import { Animated, Easing, Platform, StyleSheet, View } from 'react-native';
 import Svg, { Circle, Defs, Ellipse, G, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { speechClock } from '@/lib/voice';
 import type { Look } from '@/lib/look';
 
 // Everything a screen needs to show a face comes from this one file (see `useFace` in the screens).
-export { fullLook } from '@/lib/look';
+export { fullLook, HAIR, HAIR_COLOR, BEARD, AGE } from '@/lib/look';
 /** The wall behind the person, by what they wear. */
 export const ROOM: Record<Look['outfit'], [string, string]> = { suit: ['#C9D4F2', '#8E9DD6'], shirt: ['#FBD9C6', '#F0A98F'], casual: ['#FCE7A8', '#F4B95F'] };
 
@@ -20,9 +20,9 @@ export type CallMood = 'idle' | 'speaking' | 'listening' | 'thinking';
 // The drawing is 240 x 280; overlays (eyes, brows, mouth) are placed in the same units.
 const W = 240;
 const H = 280;
-const SKIN = ['#FBDCC4', '#F1C6A2', '#D9A27A', '#B07A52', '#7C4F33'];
+export const SKIN = ['#FBDCC4', '#F1C6A2', '#D9A27A', '#B07A52', '#7C4F33'];
 const SKIN_SHADE = ['#EDBFA3', '#DDA982', '#BE865F', '#93603D', '#5F3A24'];
-const HAIR_FILL: Record<Look['hairColor'], [string, string]> = {
+export const HAIR_FILL: Record<Look['hairColor'], [string, string]> = {
   black: ['#2B2833', '#15131A'], brown: ['#6B4630', '#43291A'], blond: ['#E5C27C', '#C39A4E'],
   red: ['#C8633A', '#96421F'], grey: ['#A9ABB5', '#7F818C'], white: ['#F1F1F5', '#CFCFD9'],
 };
@@ -137,7 +137,10 @@ export function CallCharacter({ look, gender, mood = 'idle', line, lineKey, size
   const [hairA, hairB] = scarf ? SCARF : HAIR_FILL[look.hairColor];
   const browColor = scarf || look.hair === 'bald' ? '#3D2E28' : look.hairColor === 'blond' ? '#A9823F' : look.hairColor === 'white' ? '#B9BAC4' : hairB;
   const [clothA, clothB] = OUTFIT_FILL[look.outfit];
-  const id = `cc${look.skin}${look.hairColor}${look.hair}${look.outfit}`;
+  // Unique for each drawing: two drawings of the same look (the mirror's builder kept behind its call, or the small
+  // and large face on one call) must not share gradient ids, or a hidden copy's gradients leave the visible one blank.
+  const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
+  const id = `cc${uid}${look.skin}${look.hairColor}${look.hair}${look.outfit}`;
   const browTilt = look.mood === 'serious' ? 9 : look.mood === 'friendly' ? -6 : 0;
   const smile = look.mood === 'friendly' ? 'M103 147 Q120 163 137 147' : look.mood === 'serious' ? 'M106 153 Q120 150 134 153' : 'M105 150 Q120 157 135 150';
 
@@ -162,6 +165,8 @@ export function CallCharacter({ look, gender, mood = 'idle', line, lineKey, size
         {look.hair === 'long' ? <Path d="M56 112 Q50 40 120 38 Q190 40 184 112 L190 206 Q164 222 152 196 L88 196 Q76 222 50 206 Z" fill={hairB} /> : null}
         {scarf ? <Path d="M54 118 Q48 36 120 34 Q192 36 186 118 Q194 196 166 226 L74 226 Q46 196 54 118 Z" fill={hairB} /> : null}
         <Rect x={101} y={160} width={38} height={52} rx={14} fill={shade} />
+        {/* The chin's shadow on the neck gives the face some depth. */}
+        <Ellipse cx={120} cy={176} rx={20} ry={9} fill="#000000" opacity={0.12} />
         <Path d="M20 280 Q22 216 86 202 L154 202 Q218 216 220 280 Z" fill={`url(#${id}c)`} />
         {look.outfit === 'suit' ? (
           <G>
@@ -200,6 +205,8 @@ export function CallCharacter({ look, gender, mood = 'idle', line, lineKey, size
             <G>
               <Ellipse cx={64} cy={122} rx={9} ry={13} fill={shade} />
               <Ellipse cx={176} cy={122} rx={9} ry={13} fill={shade} />
+              <Ellipse cx={65} cy={123} rx={4} ry={7} fill="#000000" opacity={0.1} />
+              <Ellipse cx={175} cy={123} rx={4} ry={7} fill="#000000" opacity={0.1} />
             </G>
           )}
           <Ellipse cx={120} cy={116} rx={55} ry={63} fill={`url(#${id}f)`} />
@@ -234,6 +241,10 @@ export function CallCharacter({ look, gender, mood = 'idle', line, lineKey, size
             </G>
           ) : null}
           {scarf ? <Path fillRule="evenodd" d="M56 118 Q50 40 120 38 Q190 40 184 118 Q188 184 120 190 Q52 184 56 118 Z M120 66 Q76 66 76 122 Q76 176 120 178 Q164 176 164 122 Q164 66 120 66 Z" fill={`url(#${id}h)`} /> : null}
+          {/* A soft shine on the hair or headscarf, so it reads as hair and not a flat cap. */}
+          {look.hair === 'short' || look.hair === 'long' || look.hair === 'bun' ? <Path d="M84 64 Q110 52 142 58" stroke="#FFFFFF" strokeWidth={6} strokeLinecap="round" fill="none" opacity={0.18} /> : null}
+          {look.hair === 'curly' ? <G fill="#FFFFFF" opacity={0.16}>{[[86, 50], [110, 40], [134, 40], [154, 50]].map(([x, y], i) => <Circle key={i} cx={x} cy={y} r={5} />)}</G> : null}
+          {scarf ? <Path d="M74 70 Q100 46 140 48" stroke="#FFFFFF" strokeWidth={7} strokeLinecap="round" fill="none" opacity={0.2} /> : null}
         </Svg>
         {/* Eyebrows */}
         <Animated.View style={[at(99, 99, 24, 5.5), { backgroundColor: browColor, borderRadius: 3 * k, transform: [{ translateY: browY }, { rotate: `${browTilt}deg` }] }]} />

@@ -27,7 +27,7 @@ import { ensureAiConsent, hasAiConsent } from '@/lib/consent';
 import { useMicHold } from '@/lib/liveCoach';
 import { meetingOf } from '@/lib/meetings';
 import { grow, levelOf } from '@/lib/recorderMeter';
-import { VOICES, briefOf, liveScenarios, type Scenario, type VoiceKey } from '@/lib/scenarios';
+import { VOICES, briefOf, liveScenarios, mirrorOf, mirrorScenario, type Scenario, type VoiceKey } from '@/lib/scenarios';
 import { useStore } from '@/lib/store';
 import { talkSession, type TalkMsg } from '@/lib/talkSession';
 import { colors, radius } from '@/lib/theme';
@@ -84,7 +84,13 @@ export default function CallScreen() {
 
   const scenarios = profile?.scenarios;
   const coachKey = profile?.coach;
+  const mirrorRaw = profile?.mirror;
+  const mirror = useMemo(() => mirrorOf(mirrorRaw), [mirrorRaw]);
   const cast: Cast | null = useMemo(() => {
+    // The learner's mirror: their own cartoon, as a friendly coach who gets to know them (src/lib/mirror.ts).
+    if (scene === 'mirror') {
+      return mirror ? { key: 'custom', title: t('Talking with my mirror'), name: t('Mirror'), role: t('Your mirror'), voice: mirror.voice, custom: mirrorScenario(mirror) } : null;
+    }
     if (scene === 'custom') {
       const s = liveScenarios(scenarios).find((x) => x.id === sid);
       return s ? { key: 'custom', title: s.title || s.topic, name: (s.name || s.role || t('The other person')).slice(0, 20), role: s.role, voice: s.voice, custom: s } : null;
@@ -92,7 +98,7 @@ export default function CallScreen() {
     const m = meetingOf(scene);
     const v = VOICES.find((x) => x.key === coachKey) || VOICES[0];
     return m ? { key: m.key, title: t(m.title), name: v.name, role: t(m.with), voice: v.key, custom: null } : null;
-  }, [scene, sid, scenarios, coachKey, t]);
+  }, [scene, sid, scenarios, coachKey, mirror, t]);
   const gender = VOICES.find((v) => v.key === cast?.voice)?.gender || 'female';
   const face = useFace();
   const look = useMemo(() => (face ? face.fullLook(cast?.custom?.look, cast?.name || '', gender) : null), [face, cast, gender]);
@@ -100,7 +106,7 @@ export default function CallScreen() {
 
   const savedLevel = profile?.levels?.[target];
   const level: Level = savedLevel || (profile?.santa?.level?.cefr as Level | null | undefined) || 'B1';
-  const base = { target, lang, variety, coach: cast?.name || '', name: profile?.name || '', scene: cast?.key || '', ...(cast?.custom ? { custom: briefOf(cast.custom) } : null) };
+  const base = { target, lang, variety, coach: cast?.name || '', name: profile?.name || '', scene: cast?.key || '', ...(cast?.custom ? { custom: briefOf(cast.custom) } : null), ...(scene === 'mirror' ? { mirror: true } : null) };
 
   const [phase, setPhase] = useState<Phase>('hello');
   const [busy, setBusy] = useState<Busy>(null);

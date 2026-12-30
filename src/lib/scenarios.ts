@@ -149,3 +149,51 @@ export function removeScenario(list: Scenario[] | undefined, id: string, now: nu
 }
 
 export const newScenarioId = (now: number) => `sc${now.toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+
+
+/* ------------------------------------------------------------------ */
+/* The learner's mirror                                                */
+/* ------------------------------------------------------------------ */
+// Their own cartoon (src/components/CallCharacter.tsx), drawn from parts picked from a photo they chose to send,
+// or by hand, that talks with them on a call (scene "mirror" in CallScreen). It replaces Santa as the first
+// conversation when Santa is out of season (src/lib/season.ts). The cartoon is a drawing, never a picture of the
+// person, and it speaks with one of the app's AI voices, never the learner's own voice.
+// Kept here, with no drawing code, because this file is already in the app's first download: the drawing and
+// src/lib/look.ts load only with a screen that shows a face.
+
+export type Mirror = { look: LookHint; voice: VoiceKey; at: number; fromPhoto?: boolean };
+
+/** The saved mirror, read safely from data of any version. Null when there is none. The look is checked where it is drawn (`fullLook`). */
+export function mirrorOf(raw: unknown): Mirror | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const m = raw as Partial<Mirror>;
+  const look = m.look && typeof m.look === 'object' && !Array.isArray(m.look) ? m.look : null;
+  if (!look) return null;
+  return { look, voice: isVoice(m.voice) ? m.voice : 'maya', at: Number(m.at) || 0, ...(m.fromPhoto ? { fromPhoto: true } : null) };
+}
+
+/** A starting look before the learner has chosen anything. */
+export const DEFAULT_LOOK: LookHint = { skin: 3, hair: 'short', hairColor: 'black', beard: 'none', glasses: false, age: 'adult', outfit: 'casual', mood: 'friendly' };
+
+/**
+ * The mirror as the other person of a call: a warm coach who looks like the learner and gets to know them.
+ * The text is written in English for the AI; the call itself is in the language being learned. The server
+ * also gives it its own, friendly way of acting (api/agent.js, `customScene` with `mirror`).
+ */
+export function mirrorScenario(m: Mirror): Scenario {
+  return {
+    id: 'mirror',
+    at: m.at,
+    voice: m.voice,
+    look: { ...m.look, outfit: m.look.outfit || 'casual', mood: 'friendly' },
+    kind: 'call',
+    title: 'Talking with my mirror',
+    name: 'Mirror',
+    role: "the learner's mirror: a friendly speaking coach drawn to look like them",
+    traits: 'warm, curious and encouraging; short, simple sentences at the learner level; one question at a time',
+    topic: 'getting to know the learner: their day, what they want to get better at when they speak, and what they find hard',
+    wants: 'to hear the learner talk as much as possible about themselves, and to keep them talking with friendly follow-up questions',
+    goal: 'speak freely about myself and my goals',
+    notes: 'You are a cartoon that looks like the learner, not a real person. Never pretend to be the learner or to have their voice.',
+  };
+}
