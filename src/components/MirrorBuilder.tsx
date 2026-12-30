@@ -235,9 +235,10 @@ export function MirrorBuilder({ first, onTalk, onLater }: { first: boolean; onTa
           <View style={styles.aiTag}><T w="bold" size={11} color={colors.white}>AI</T></View>
           {fromPhoto ? <View style={styles.photoTag}><Ionicons name="image" size={12} color={colors.white} /><T w="semibold" size={11} color={colors.white}>{t('From your photo')}</T></View> : null}
           {canPickPhoto ? (
-            <Pressable onPress={fromPicture} disabled={busy} accessibilityRole="button" accessibilityLabel={t('Make it from a photo')} style={({ pressed }) => [styles.camera, { opacity: pressed || busy ? 0.8 : 1 }]}>
+            <Pressable onPress={fromPicture} disabled={busy} accessibilityRole="button" accessibilityLabel={t('Make it from a photo')} style={({ pressed }) => [styles.camera, stageH < 200 && { width: 44, paddingHorizontal: 0, justifyContent: 'center' }, { opacity: pressed || busy ? 0.8 : 1 }]}>
               {busy ? <ActivityIndicator color={colors.white} size="small" /> : <Ionicons name="camera" size={18} color={colors.white} />}
-              <T w="semibold" size={13} color={colors.white}>{t(busy ? 'Making your mirror...' : fromPhoto ? 'New photo' : 'From a photo')}</T>
+              {/* On a short stage the button is a round camera only, so it never covers the face. */}
+              {stageH >= 200 ? <T w="semibold" size={13} color={colors.white}>{t(busy ? 'Making your mirror...' : fromPhoto ? 'New photo' : 'From a photo')}</T> : null}
             </Pressable>
           ) : null}
         </LinearGradient>
