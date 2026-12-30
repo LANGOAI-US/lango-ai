@@ -8,6 +8,8 @@ import { useLiveSwitch } from '@/lib/useLiveSwitch';
 import { colors, radius } from '@/lib/theme';
 import { useT } from '@/lib/useT';
 
+export { LIVE_LIMIT } from '@/lib/liveCoach';
+
 /**
  * Where the Live Coach listens, said honestly. Phone apps: listening with the screen locked has not been
  * tested on a real phone yet, so the app does not say it.

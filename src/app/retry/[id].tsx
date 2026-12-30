@@ -10,7 +10,6 @@ import { Analyzing } from '@/components/Analyzing';
 import { FocusSummary, retryFocusFor } from '@/components/LearningLoop';
 import { useStore } from '@/lib/store';
 import { useRetry } from '@/lib/useRetry';
-import { LONG_WARN_SEC } from '@/lib/recordingLimit';
 import { colors, shadow } from '@/lib/theme';
 import { useT } from '@/lib/useT';
 import { ltr } from '@/lib/i18n';
@@ -87,7 +86,7 @@ export default function RetryScreen() {
             {ltr(fmtTime(r.recording ? r.seconds : 0))}
           </T>
           <T size={14} color={colors.inkSoft} style={{ textAlign: 'center' }}>
-            {r.stopping ? t('Saving…') : r.starting ? t('Starting…') : t(r.recording ? (r.seconds >= LONG_WARN_SEC ? 'Less than a minute left. This recording will finish by itself.' : 'Listening... tap to finish') : 'Tap the mic and say it again')}
+            {r.stopping ? t('Saving…') : r.starting ? t('Starting…') : t(r.recording ? (r.seconds >= r.maxSec - 60 ? 'Less than a minute left. This recording will finish by itself.' : 'Listening... tap to finish') : 'Tap the mic and say it again')}
           </T>
           {r.recording ? (
             <Pressable onPress={() => r.stop(true)} style={{ marginTop: 14, padding: 8 }} accessibilityRole="button">
