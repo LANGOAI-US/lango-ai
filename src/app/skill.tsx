@@ -88,10 +88,12 @@ function Body() {
             <Card style={{ marginTop: 16 }}>
               <T w="bold" size={17}>{tr('Practice it by speaking')}</T>
               <T size={14} color={colors.inkSoft} style={{ marginTop: 4, lineHeight: 21 }}>
-                {tr('A filler goes away with speaking practice, not translation. Record a new take and pause silently where you would say "{word}".', { word: skill.before })}
+                {tr('A filler goes away with speaking practice, not translation. Answer a short question from your mirror and pause silently where you would say "{word}".', { word: skill.before })}
               </T>
+              {/* The pause challenge counts as practice for this word (src/lib/pause.ts); a full recording still works too. */}
+              <Button label={tr('Pause challenge')} icon="pause-circle" onPress={() => router.push('/pause')} style={{ marginTop: 14 }} />
               {/* In a plan the card stays underneath, so the learner can come back to the next one. */}
-              <Button label={tr('Record now')} icon="mic" onPress={() => router[queueNext && of ? 'push' : 'replace']({ pathname: '/practice', params: { focus: skill.id } })} style={{ marginTop: 14 }} />
+              <Button label={tr('Record now')} icon="mic" variant="secondary" onPress={() => router[queueNext && of ? 'push' : 'replace']({ pathname: '/practice', params: { focus: skill.id } })} style={{ marginTop: 8 }} />
               {queueNext ? <Button label={tr('Next mistake')} icon="arrow-forward" variant="secondary" onPress={queueNext} style={{ marginTop: 8 }} /> : null}
             </Card>
           ) : (

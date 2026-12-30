@@ -11,6 +11,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { Card, Logo, Screen, SectionTitle, T, fmtDate, fmtDay, fmtTime, tap } from '@/components/ui';
 import { LiveCoachCard } from '@/components/LiveCoachCard';
+import { MeetingCard } from '@/components/MeetingCard';
 import { MethodSlides } from '@/components/MethodSlides';
 import { scoreOf } from '@/lib/score';
 import { Avatar } from '@/components/Avatar';
@@ -203,6 +204,7 @@ export default function Home() {
           {header}
           {guideFailed}
           {guideOffer}
+          <MeetingCard />
           <TrialNote />
           {/* The Live Coach is in the top of Home. Recording one conversation yourself is the second way. */}
           <FadeIn delay={120}>
@@ -239,6 +241,7 @@ export default function Home() {
         {header}
         {guideFailed}
         {guideOffer}
+        <MeetingCard />
         <TrialNote />
 
         {/* What the learner is met with: their mirror and one sentence they really said, not a count of mistakes. */}

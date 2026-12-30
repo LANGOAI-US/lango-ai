@@ -576,6 +576,28 @@ errors. `learning.cjs` 90 of 90, `layout.cjs` 345 of 345, `levels.cjs` 22 of 22 
 Not tested: a real phone, Safari, the phone apps, the level-up screen with the Live Coach on (it is held back by
 one condition in `learn.tsx`, checked by reading only), and the spring and confetti frame rate on a slow phone.
 
+## Live Coach in a meeting (25 December 2026)
+
+On a laptop browser that can keep a small window on top of other apps (Chrome and Edge: Document
+Picture-in-Picture), Home offers the coach for a meeting. The tap that turns the coach on also opens a small
+window (`src/lib/liveFloat.ts`) that sits over the call, says the coach is listening and has "Turn off".
+Lango's tab stays open behind the meeting; it is still the page that listens. Phones and other browsers get the
+card they had. While the Live Coach is on, a dropped request is tried again without waiting for the tab to be
+looked at (`settle` in `src/lib/api.ts`).
+
+Measured by the guardian (headless Chromium, 4x CPU slowdown, AI mocked, 3 runs, against master 9add619, before
+the last fixes to the window's wording and failure messages): start bundle 656,171 bytes gzip (+1,518, budget
+680,000), cold load 3,556 ms (3,800), idle script 18 ms (20), tab switch 261 ms (350), Practice opens 244 ms
+(400), stop to results 1,246 ms (1,400), heap 14.9 MB (30). Script during 10 s of recording 731 ms against a
+budget of 650; master measured 796 ms in the same run, so this is not from this change. `meeting.cjs` 19 of 19
+(mocked AI, fake microphone), `layout.cjs` 345 of 345, `learning.cjs` 90 of 90.
+
+Not tested: a real call (Meet, Zoom, Teams) with Lango's tab hidden for the length of a meeting, real Chrome or
+Edge on macOS or Windows, whether the small window stays over a meeting app that is not in the browser, and
+the very first use (AI agreement and microphone question before the window opens; if the browser no longer
+counts the tap by then, the card shows "Keep it on top of my meeting"). Without headphones the other people's
+voices are heard and coached as the learner's. If the person closes the small window while the tab is behind
+the meeting, the only sign left in view is the browser's own recording mark on the tab.
 Lango Pro, the paid subscription (25 December 2026; see `docs/SUBSCRIPTION.md`). It is off unless the build has
 `EXPO_PUBLIC_PAYWALL=on`. Measured with `scripts/perf/measure.cjs`, 3 runs, this container, AI mocked, master
 (9add619) and this change (default build, paywall off) back to back; the container was slow in both runs.
@@ -607,6 +629,37 @@ One run of `node scripts/perf/measure.cjs <dir> 3`: start bundle 663,819 bytes g
 On 320 x 568 with six kinds of mistakes and a filler word the start button is on the first screen (tested with a
 seeded account, AI mocked). Not measured: a real phone, Safari with its toolbars, a screen reader.
 
+## Two switches on Home: Live Coach, and Lango in your meeting (30 December 2026)
+
+The owner's decision: the Live Coach is for everyday talking (the app stays open and listens), and the meeting
+is its own feature for when there is a meeting. Home now has two cards, each with an on and off switch:
+
+- **Live Coach** (`LiveCoachCard`), on every device, in the top of Home. Its words say nothing about meetings.
+- **Lango in your meeting** (`MeetingCard` is a gate, `MeetingCardInner` the card), under it, only on a laptop
+  browser that can keep a window on top (`canFloat` in `src/lib/liveMeeting.ts`: Document Picture-in-Picture and
+  a mouse). Turning it on turns the same engine on in meeting mode and opens the small window. "Tell the
+  meeting" copies a short notice in the language being learned (`src/lib/liveNotice.ts`); the person pastes it
+  in the meeting's chat. A web page cannot write in Zoom or Meet itself.
+- Only one of the two is on at a time. Switching from one to the other does not close the microphone.
+- On a phone the meeting card, the small window's code and the notices are not fetched at all.
+
+Measured by the guardian before the last fixes (headless Chromium, AI mocked, 3 runs, this branch only, master
+not rebuilt): start bundle 668,420 bytes gzip (budget 680,000), cold load 3,247 ms (3,800), idle script 13 ms
+(20), tab switch 189 ms (350), Practice opens 160 ms (400), learning records 206 ms (450), 10 s of recording
+443 ms script (650), stop to results 1,020 ms (1,400), heap 14.9 MB (30). After the fixes moved the meeting
+card out of the start bundle, the entry file alone is 662,457 bytes gzip (`gzip -c`); `measure.cjs` was not run
+again after that. `meeting.cjs` 25 of 25 (mocked AI, fake microphone), `layout.cjs` 375 of 375 and `learning.cjs` 127 of 127 on the final build.
+
+What the guardian asked for and what was done: the switch knob now follows the page direction in Arabic; the
+meeting card and the window code are lazy; the card says the window "can stay" on top, and shows the headphones
+line before it is turned on; the notice says the sound goes to an AI service and is deleted "from my device"
+(nothing is claimed about a server); one error line instead of two; one turning-on at a time across both
+switches. Not changed: the Arabic "شوف" (the neighbouring Home strings already use it).
+
+Still not tested: a real Zoom, Meet or Teams call; real Chrome or Edge on macOS or Windows; whether the window
+stays over a meeting app outside the browser; how long a hidden laptop tab keeps recording over a full meeting;
+a real phone. On phones nothing changed in how long the Live Coach listens: a phone browser stops the
+microphone of a hidden or locked page, so the card still says "Keep this page open while it listens."
 **Lango Pro, 30 December 2026 (yearly plan, member look, notes about the free days, Live Coach free minutes).**
 `node scripts/perf/measure.cjs <dir> 3` on the default build (paywall off), master `8b60be2` and this branch back
 to back on the same container, master / branch: start bundle 669,239 / 673,758 bytes gzip (budget 680,000; this
@@ -621,6 +674,29 @@ member card, PRO mark, both Home notes) were also opened at 320 px in five langu
 of 30 without sideways scrolling. Not tested: a real phone, Safari, the real Stripe, the free plan's 5-minute
 stop from start to end, the Live Coach's 15 minutes with a real microphone over real time (the test sets the
 count), and `santa-iphone.cjs` / `call-iphone.cjs` on this last change (their code was not touched).
+
+After the merge with master (the paywall, switched off) and the Pro lock on the meeting switch (`mayUse('meeting')`,
+always true while the paywall is off), measured once more with nothing else running, master built next
+to it on the same machine and in the same minutes (headless Chromium, AI mocked, 3 runs each). This machine
+was slower than the one used in the morning, so both read over several timing budgets; the comparison is what
+counts:
+
+| | master | this branch | budget |
+| --- | --- | --- | --- |
+| Start bundle gzip | 673,854 | 674,350 (+496) | 680,000 |
+| Cold load | 4,730 ms | 4,377 ms | 3,800 |
+| Idle script, 6 s | 23 ms | 23 ms | 20 |
+| Tab switch | 454 ms | 442 ms | 350 |
+| Practice opens | 348 ms | 326 ms | 400 |
+| Learning records | 444 ms | 403 ms | 450 |
+| 10 s of recording, script | 977 ms | 919 ms | 650 |
+| Stop to results | 1,615 ms | 1,639 ms | 1,400 |
+| Heap after | 14.9 MB | 14.9 MB | 30 |
+
+The branch is not slower than master anywhere beyond noise, and adds 496 bytes to the start bundle. The start
+bundle has about 5,600 bytes left under its budget: the next feature must not add to it. The timings over
+budget are the same on master, so they are this machine's, not a pass: they should be measured again on the
+usual machine. `meeting.cjs` 25 of 25, `layout.cjs` 420 of 420, `learning.cjs` 127 of 127 on this build.
 
 ## The mirror on the mistakes page, and one sentence a day (30 December 2026, not yet live)
 

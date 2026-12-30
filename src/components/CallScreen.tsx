@@ -18,7 +18,7 @@ import { Button, T, fmtTime, tap } from '@/components/ui';
 import type { CallMood } from '@/components/CallCharacter';
 import { RehearsalReport, type Fix } from '@/components/RehearsalReport';
 import { FriendlyError, agentChat, agentScene, agentWrap, hasApi, transcribe, type Level, type Wrap } from '@/lib/api';
-import { countWords } from '@/lib/analysis';
+import { countFillers, countWords } from '@/lib/analysis';
 import { callRecorder, closeCallMic, isApplePhoneWeb, openCallMic } from '@/lib/callAudio';
 import { takeCall } from '@/lib/callStart';
 import { mayUse } from '@/lib/planState';
@@ -27,7 +27,7 @@ import { ensureAiConsent, hasAiConsent } from '@/lib/consent';
 import { useMicHold } from '@/lib/liveCoach';
 import { meetingOf } from '@/lib/meetings';
 import { grow, levelOf } from '@/lib/recorderMeter';
-import { VOICES, briefOf, liveScenarios, mirrorOf, mirrorScenario, type Scenario, type VoiceKey } from '@/lib/scenarios';
+import { DEFAULT_LOOK, VOICES, briefOf, liveScenarios, mirrorOf, mirrorScenario, type Scenario, type VoiceKey } from '@/lib/scenarios';
 import { useStore } from '@/lib/store';
 import { talkSession, type TalkMsg } from '@/lib/talkSession';
 import { colors, radius } from '@/lib/theme';
@@ -89,7 +89,9 @@ export default function CallScreen() {
   const cast: Cast | null = useMemo(() => {
     // The learner's mirror: their own cartoon, as a friendly coach who gets to know them (src/lib/mirror.ts).
     if (scene === 'mirror') {
-      return mirror ? { key: 'custom', title: t('Talking with my mirror'), name: t('Mirror'), role: t('Your mirror'), voice: mirror.voice, custom: mirrorScenario(mirror) } : null;
+      // Without a saved mirror (opened from a link, or before it was saved) the call still works, with the starting look.
+      const m = mirror || { look: DEFAULT_LOOK, voice: 'maya' as const, at: 0 };
+      return { key: 'custom', title: t('Talking with my mirror'), name: t('Mirror'), role: t('Your mirror'), voice: m.voice, custom: mirrorScenario(m) };
     }
     if (scene === 'custom') {
       const s = liveScenarios(scenarios).find((x) => x.id === sid);
@@ -99,7 +101,8 @@ export default function CallScreen() {
     const v = VOICES.find((x) => x.key === coachKey) || VOICES[0];
     return m ? { key: m.key, title: t(m.title), name: v.name, role: t(m.with), voice: v.key, custom: null } : null;
   }, [scene, sid, scenarios, coachKey, mirror, t]);
-  const gender = VOICES.find((v) => v.key === cast?.voice)?.gender || 'female';
+  // The mirror is drawn as the learner chose (woman or man); everyone else follows their voice.
+  const gender = (scene === 'mirror' && mirror?.gender) || VOICES.find((v) => v.key === cast?.voice)?.gender || 'female';
   const face = useFace();
   const look = useMemo(() => (face ? face.fullLook(cast?.custom?.look, cast?.name || '', gender) : null), [face, cast, gender]);
   const room = face && look ? face.ROOM[look.outfit] : WALL;
@@ -536,11 +539,19 @@ export default function CallScreen() {
   }
 
   const fixes: Fix[] = useMemo(() => messages.flatMap((m) => (m.role === 'me' && m.turn?.correction ? [m.turn.correction] : [])), [messages]);
+  // Filler words in what the learner said, counted on the device with the rules of every recording; nothing is
+  // sent. Only once the call is over (it is for the report), never during the call.
+  const over = phase === 'ending' || phase === 'report';
+  const fillerStats = useMemo(() => {
+    if (!over) return null;
+    const c = countFillers(messages.filter((m) => m.role === 'me').map((m) => m.text).join(' '), target);
+    return { fillers: c.fillers.slice().sort((a, b) => b.count - a.count), fillerTotal: c.total };
+  }, [over, messages, target]);
   const stats = useMemo(() => {
     const mine = messages.filter((m) => m.role === 'me');
-    return { callSec: length, spokeSec: Math.round(spoken.current), words: mine.reduce((n, m) => n + countWords(m.text), 0), turns: mine.length, partial: messages.length > SENT };
+    return { callSec: length, spokeSec: Math.round(spoken.current), words: mine.reduce((n, m) => n + countWords(m.text), 0), turns: mine.length, partial: messages.length > SENT, ...fillerStats };
     // `length` is set when the call ends, after the last answer was counted.
-  }, [messages, length]);
+  }, [messages, length, fillerStats]);
 
   const mood: CallMood = busy === 'speaking' ? 'speaking' : listening ? 'listening' : busy === 'thinking' || busy === 'hearing' || busy === 'connecting' ? 'thinking' : 'idle';
   // The picture takes what the header, the words under it and the buttons leave free.
@@ -583,6 +594,7 @@ export default function CallScreen() {
             onDrill={() => router.push({ pathname: '/drill', params: { session: savedId as string } })}
             onAgain={() => start(true)}
             againLabel={t('Call again')}
+            onPause={() => router.push('/pause')}
           />
         </ScrollView>
       </View>

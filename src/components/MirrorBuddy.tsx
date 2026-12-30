@@ -62,9 +62,10 @@ export function MirrorBuddy({ size = 64, mood = 'idle', line, lineKey, echo, che
   const reduced = useReducedMotion() || (Platform.OS !== 'web' && !focused);
   const mirrorRaw = profile?.mirror;
   const saved = useMemo(() => mirrorOf(mirrorRaw), [mirrorRaw]);
-  const gender = VOICES.find((v) => v.key === saved?.voice)?.gender || 'female';
+  // As everywhere the mirror is drawn: the gender chosen on My mirror, else the one of its voice.
+  const gender = saved?.gender || VOICES.find((v) => v.key === (saved?.voice || 'maya'))?.gender || 'female';
   const name = profile?.name || '';
-  const look = useMemo(() => (face ? face.fullLook({ ...DEFAULT_LOOK, ...(saved?.look || null), mood: 'friendly' }, name, gender) : null), [face, saved, name, gender]);
+  const look = useMemo(() => (face ? face.fullLook({ ...DEFAULT_LOOK, ...(saved ? null : { hair: gender === 'female' ? 'long' : 'short' }), ...(saved?.look || null), mood: 'friendly' }, name, gender) : null), [face, saved, name, gender]);
 
   // It arrives with a small spring once its drawing has loaded, and pops again on every cheer.
   const [pop] = useState(() => new Animated.Value(0));

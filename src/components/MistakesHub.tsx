@@ -8,7 +8,9 @@
 // get it checked, repeat on other days); points and mastery follow the same evidence as everywhere else.
 // Everything is counted from the saved learning profile. Nothing is called here and no recording opens.
 // The page arrives with a short motion, once; with reduced motion on, everything is simply there.
+// With nothing to practise yet the mirror offers a talk, which finds mistakes to practise.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { LinearGradient } from 'expo-linear-gradient';
 import { Animated, Easing, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter } from 'expo-router';
@@ -32,6 +34,42 @@ import { colors, radius, shadow } from '@/lib/theme';
 import { dirIcon, isRTL } from '@/lib/i18n';
 import { useT } from '@/lib/useT';
 import type { Skill, SkillCategory } from '@/lib/types';
+import { DEFAULT_LOOK, VOICES, mirrorOf } from '@/lib/scenarios';
+
+// The drawing loads after the page, as its own file, so the page itself stays light.
+type Face = typeof import('./CallCharacter');
+function useFace(): Face | null {
+  const [face, setFace] = useState<Face | null>(null);
+  useEffect(() => {
+    let on = true;
+    import('./CallCharacter').then((m) => { if (on) setFace(m); }, () => {});
+    return () => { on = false; };
+  }, []);
+  return face;
+}
+
+/** The learner's mirror, small, with what it says next to it. Still (no animation): it is company, not a call. */
+function MirrorSays({ text, size = 72, children }: { text: string; size?: number; children?: React.ReactNode }) {
+  // Here, not in the page: when the drawing arrives only this redraws.
+  const face = useFace();
+  const { profile } = useStore();
+  const mirror = useMemo(() => mirrorOf(profile?.mirror), [profile?.mirror]);
+  const gender = mirror?.gender || VOICES.find((v) => v.key === (mirror?.voice || 'maya'))?.gender || 'female';
+  const look = face ? face.fullLook({ ...DEFAULT_LOOK, ...(mirror ? null : { hair: gender === 'female' ? 'long' : 'short' }), ...(mirror?.look || null), mood: 'friendly' }, profile?.name || '', gender) : null;
+  const room = face && look ? face.ROOM[look.outfit] : (['#FCE7A8', '#F4B95F'] as [string, string]);
+  return (
+    <View style={styles.says}>
+      <LinearGradient colors={room} style={[styles.saysFace, { width: size, height: size * 1.12 }]}>
+        {face && look ? <face.CallCharacter look={look} gender={gender} size={size} reduced /> : null}
+        <View style={styles.ai}><T w="bold" size={9} color={colors.white}>AI</T></View>
+      </LinearGradient>
+      <View style={styles.saysBubble}>
+        <T w="semibold" size={15} style={{ lineHeight: 21 }}>{text}</T>
+        {children}
+      </View>
+    </View>
+  );
+}
 
 type Group = { category: SkillCategory; times: number; skills: Skill[] };
 
@@ -57,7 +95,9 @@ export default function MistakesHub() {
   const { t } = useT();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { learning } = useStore();
+  const { learning, profile } = useStore();
+  const hasMirror = !!mirrorOf(profile?.mirror);
+  // On a short phone the first card's start button must stay on the first screen: the mirror is left out there.
   const { target } = usePracticeLanguage();
   const [now] = useState(() => Date.now());
   const score = useMemo(() => scoreOf(learning, statusOf, target), [learning, target]);
@@ -95,6 +135,7 @@ export default function MistakesHub() {
   const { width, height } = useWindowDimensions();
   const narrow = width < 350;
   const short = height < 620;
+  const roomForMirror = height >= 700;
   const day = useMirrorDay();
   const reduced = useReducedMotion();
   // The cards of this visit: today's sentence first, then the other mistakes of the week. The list is kept as it
@@ -145,6 +186,22 @@ export default function MistakesHub() {
     router.push({ pathname: '/skill', params: { id: list[from].id, ...(rest.length ? { queue: rest.map((q) => q.id).join('|'), of: String(rest.length + 1) } : null) } });
   };
 
+  // Filler words are practised by talking: the pause challenge. It is offered with the practice, never inside the report.
+  const pause = (
+    <>
+              {groups.some((g) => g.category === 'filler') ? (
+                <Pressable onPress={() => { tap(); router.push('/pause'); }} accessibilityRole="button" style={({ pressed }) => [styles.card, styles.pause, { opacity: pressed ? 0.9 : 1 }]}>
+                  <View style={[styles.dot, { width: 40, height: 40, borderRadius: 14, backgroundColor: KIND.filler.color }]}><Ionicons name="pause" size={20} color={colors.ink} /></View>
+                  <View style={{ flex: 1 }}>
+                    <T w="bold" size={15}>{t('Pause challenge')}</T>
+                    <T size={13} color={colors.inkSoft}>{t('Answer your mirror for 30 seconds without filler words.')}</T>
+                  </View>
+                  <Ionicons name={dirIcon('chevron-forward')} size={18} color={colors.inkFaint} />
+                </Pressable>
+              ) : null}
+    </>
+  );
+
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <ScrollView ref={scroller} contentContainerStyle={{ paddingBottom: insets.bottom + 32 }} showsVerticalScrollIndicator={false}>
@@ -168,10 +225,15 @@ export default function MistakesHub() {
           {!first ? (
             <View style={styles.card}>
               <T w="semibold" size={16} style={{ textAlign: 'center' }}>{t('No mistakes to practise yet')}</T>
-              <T size={14} color={colors.inkSoft} style={{ textAlign: 'center', marginTop: 4 }}>
+              {/* The mirror offers a talk: the call finds what to practise, as any recording does. */}
+              <View style={{ marginTop: 14 }}>
+                <MirrorSays size={84} text={t('Talk with me for a few minutes and I will find what to practise.')} />
+              </View>
+              <Button label={t(hasMirror ? 'Talk with my mirror' : 'Make my mirror')} icon={hasMirror ? 'call' : 'happy'} onPress={() => { tap(); router.push(hasMirror ? { pathname: '/call', params: { scene: 'mirror' } } : '/mirror'); }} style={{ marginTop: 16 }} />
+              <Button label={t('Record a practice')} icon="mic" variant="secondary" onPress={() => router.push('/practice')} style={{ marginTop: 8 }} />
+              <T size={12} color={colors.inkSoft} style={{ textAlign: 'center', marginTop: 10 }}>
                 {t('Record a conversation or turn on your Live Coach. The mistakes Lango finds in what you say appear here, counted by kind.')}
               </T>
-              <Button label={t('Record a practice')} icon="mic" onPress={() => router.push('/practice')} style={{ marginTop: 16 }} />
             </View>
           ) : (
             <>
@@ -208,6 +270,8 @@ export default function MistakesHub() {
                       <T w="semibold" size={13} style={{ flex: 1 }}>{day.rightThisWeek === 1 ? t('This week you said 1 of your mistakes the right way.') : t('This week you said {n} of your mistakes the right way.', { n: day.rightThisWeek })}</T>
                     </View>
                   ) : null}
+
+                  {pause}
 
                   {/* After the practice: how the mistakes are spread, as one bar. The whole truth, every mistake counted, is one tap away. */}
                   <Pressable onPress={() => { tap(); setAsked((v) => !v); }} accessibilityRole="button" accessibilityState={{ expanded: asked }} aria-expanded={asked} style={({ pressed }) => [styles.reportRow, { opacity: pressed ? 0.85 : 1 }]}>
@@ -256,7 +320,14 @@ export default function MistakesHub() {
 
               {day.mastered ? <T size={13} color={colors.inkSoft} style={{ marginTop: 10 }}>{t('Mistakes you no longer make: {n}', { n: day.mastered })}</T> : null}
 
-              {/* Without a sentence from the mirror, the first card comes right under them: one tap and the practice has begun. */}
+              {/* Without a card of the learner's own (only filler words): the mirror keeps them company by the first one (on phones tall enough for both). */}
+              {!hasCard && roomForMirror ? (
+                <View style={{ marginTop: 14 }}>
+                  <MirrorSays size={56} text={t("Let's practise this together.")} />
+                </View>
+              ) : null}
+
+              {/* Then the first card comes right under them: one tap and the practice has begun. */}
               {hasCard ? null : (
               <Pressable onPress={() => start(0)} accessibilityRole="button" accessibilityLabel={`${t('Start practising')}. ${said ? `${said}. ` : ''}${cards === 1 ? t('1 card') : t('{n} cards', { n: cards })}`} style={({ pressed }) => [styles.card, styles.hero, { marginTop: 14, transform: [{ scale: pressed ? 0.985 : 1 }] }]}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
@@ -271,6 +342,9 @@ export default function MistakesHub() {
                 </View>
               </Pressable>
               )}
+
+
+              {hasCard ? null : pause}
 
               <View style={{ marginTop: 14 }}>
                 {/* Without the mirror's sentence the first one is the card above. The rows come in one after the other. */}
@@ -310,5 +384,10 @@ const styles = StyleSheet.create({
   dotStep: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.line },
   dotNow: { width: 22, backgroundColor: colors.brand },
   bar: { flexDirection: 'row', gap: 3, height: 12, borderRadius: 6, overflow: 'hidden', marginTop: 10 },
+  says: { flexDirection: 'row', alignItems: 'flex-end', gap: 10 },
+  saysFace: { borderRadius: radius.lg, overflow: 'hidden', alignItems: 'center', justifyContent: 'flex-end' },
+  saysBubble: { flex: 1, backgroundColor: colors.brandSoft, borderRadius: radius.lg, borderBottomStartRadius: 6, paddingHorizontal: 14, paddingVertical: 10 },
+  ai: { position: 'absolute', top: 5, left: 5, backgroundColor: 'rgba(14,15,26,0.6)', borderRadius: 6, paddingHorizontal: 4, paddingVertical: 1 },
+  pause: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 12 },
   dot: { width: 22, height: 22, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
 });
