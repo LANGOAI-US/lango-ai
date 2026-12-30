@@ -175,7 +175,10 @@ function AttemptRow({ skill, a, sessions }: { skill: Skill; a: SkillAttempt; ses
       </View>
       {a.prompt ? <T size={13} color={colors.inkSoft} style={{ marginTop: 6 }} content>{a.prompt}</T> : null}
       {text ? <T size={14} style={{ marginTop: 4 }} content>{text}</T> : a.via === 'recording' ? <T size={13} color={colors.inkSoft} style={{ marginTop: 4 }}>{tr('This mistake did not come back in that recording.')}</T> : null}
-      {a.via !== 'text' && (clip || a.via !== 'recording') ? (
+      {a.pause ? (
+        // A pause challenge: its recording was never kept, so there is nothing to play; its numbers are.
+        <T size={13} color={colors.inkSoft} style={{ marginTop: 6 }}>{tr('{n} filler words in {w} words', { n: a.pause.total, w: a.pause.words })}</T>
+      ) : a.via !== 'text' && (clip || a.via !== 'recording') ? (
         <AudioButton id={`at-${a.id}`} audio={clip?.audio} start={clip?.start} end={clip?.end} label={tr('Play')} tone={a.ok ? 'good' : 'bad'} missing={tr('The recording of this one is not on this device.')} style={{ marginTop: 8 }} />
       ) : null}
     </Card>
