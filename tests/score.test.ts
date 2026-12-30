@@ -49,3 +49,11 @@ test('leagues follow the points', () => {
   const top = scoreOf(withRight(400), statusOf);
   assert.deepEqual({ league: top.league, next: top.next, progress: top.progress }, { league: 'Diamond', next: null, progress: 1 });
 });
+
+test('standingAt gives the league and the way to the next one for any number of points', async () => {
+  const { standingAt } = await import('../src/lib/score.ts');
+  assert.deepEqual(standingAt(0), { league: 'Bronze', next: 'Silver', toNext: 150, progress: 0 });
+  assert.equal(standingAt(149).league, 'Bronze');
+  assert.deepEqual(standingAt(150), { league: 'Silver', next: 'Gold', toNext: 350, progress: 0 });
+  assert.deepEqual(standingAt(2500), { league: 'Diamond', next: null, toNext: 0, progress: 1 });
+});
