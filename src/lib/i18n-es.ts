@@ -2032,4 +2032,5 @@ export const ES: Record<string, string> = {
   "Hair color does not show with this hair. Pick another hair style to change it.": "El color del pelo no se ve con este peinado. Elige otro peinado para cambiarlo.",
   "Shirt": "Camisa",
   "Suit": "Traje",
+  "Casual wear": "Ropa informal",
 };

@@ -2068,7 +2068,7 @@ export const AR: Record<string, string> = {
   "No glasses": "بدون نظارات",
   "Hear {name}": "استمع إلى {name}",
   "Hair color does not show with this hair. Pick another hair style to change it.": "لون الشعر لا يظهر مع هذه التسريحة. اختر تسريحة أخرى لتغييره.",
-  "Casual": "كاجوال",
   "Shirt": "قميص",
   "Suit": "بدلة",
+  "Casual wear": "ملابس يومية",
 };

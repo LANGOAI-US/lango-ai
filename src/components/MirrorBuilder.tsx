@@ -52,7 +52,7 @@ const HAIR_LABEL: Record<Look['hair'], string> = { short: 'Short', long: 'Long',
 const COLOR_LABEL: Record<Look['hairColor'], string> = { black: 'Black', brown: 'Brown', blond: 'Blond', red: 'Red', grey: 'Grey', white: 'White' };
 const BEARD_LABEL: Record<Look['beard'], string> = { none: 'No beard', short: 'Short beard', full: 'Full beard' };
 const AGE_LABEL: Record<Look['age'], string> = { young: 'Young', adult: 'Adult', older: 'Older' };
-const OUTFIT_LABEL: Record<Look['outfit'], string> = { casual: 'Casual', shirt: 'Shirt', suit: 'Suit' };
+const OUTFIT_LABEL: Record<Look['outfit'], string> = { casual: 'Casual wear', shirt: 'Shirt', suit: 'Suit' };
 /** What a voice says when the learner taps to hear it: in the language they practise, the words their mirror would say. */
 const VOICE_SAMPLE: Record<Target, string> = {
   en: "Hi, I'm your mirror. Tell me about your day!",
