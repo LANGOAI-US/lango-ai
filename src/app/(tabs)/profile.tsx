@@ -12,6 +12,7 @@ import { TourPopup } from '@/components/TourPopup';
 import { ReminderCard } from '@/components/ReminderCard';
 import { signOut, useAccount } from '@/lib/account';
 import { useStats, useStore } from '@/lib/store';
+import { santaInSeason } from '@/lib/season';
 import { arFonts, colors, CONTEXTS, fonts, radius, shadow } from '@/lib/theme';
 import { LangSwitch } from '@/components/LangSwitch';
 import { TargetPicker } from '@/components/TargetPicker';
@@ -190,7 +191,8 @@ export default function Profile() {
           sub={t(profile.voiceId ? (profile.voiceId.on ? 'Voice recognition: on' : 'Voice recognition: off') : 'Teach Lango your voice, so it coaches only you')}
           onPress={() => router.push('/voice')}
         />
-        <Row icon="snow-outline" color={colors.brand} bg={colors.brandSoft} title={t(profile.santa ? 'Talk with Santa again' : 'Meet Santa')} onPress={() => router.push('/santa')} />
+        {/* Santa is only around in the holiday season (src/lib/season.ts). What he learned stays above all year. */}
+        {santaInSeason() ? <Row icon="snow-outline" color={colors.brand} bg={colors.brandSoft} title={t(profile.santa ? 'Talk with Santa again' : 'Meet Santa')} onPress={() => router.push('/santa')} /> : null}
 
         {/* 3. How Lango coaches and reminds. */}
         <Section icon="options" title={t('Learning preferences')} />

@@ -57,7 +57,7 @@ export default function Welcome() {
   const start = async () => {
     await saveProfile(info());
     announce();
-    // A new learner sees how Lango works (short slides), then meets Santa, then turns on the Live Coach.
+    // A new learner sees how Lango works (short slides), then meets Santa in the holiday season, then turns on the Live Coach.
     router.replace(profile ? '/home' : { pathname: '/intro', params: { first: '1' } });
   };
 
