@@ -3,26 +3,68 @@
 // nothing else comes back. The photo is sent once, is not stored or logged here, and the answer is only the
 // parts, so the result is always a drawing and never a picture of the person.
 // Models: VISION_MODELS (comma separated, "provider:model") when set, otherwise the defaults below, tried in
-// order; a provider without a key is skipped.
+// order; a provider without a key is skipped. Providers retire models, so each provider is also asked which
+// models it has now (its /models list, kept for 10 minutes): a named model it no longer has is skipped, and the
+// image models it does have are tried after the named ones.
 import { env, fetchWithTimeout } from './util.js';
 
 const PROVIDERS = {
-  nebius: { url: 'https://api.tokenfactory.nebius.com/v1/chat/completions', key: () => env('NEBIUS_API_KEY') },
-  groq: { url: 'https://api.groq.com/openai/v1/chat/completions', key: () => env('GROQ_API_KEY') },
+  nebius: { base: 'https://api.tokenfactory.nebius.com/v1', key: () => env('NEBIUS_API_KEY') },
+  groq: { base: 'https://api.groq.com/openai/v1', key: () => env('GROQ_API_KEY') },
 };
+// Names of models that can see images (vision-language models), as providers name them.
+const SEES = /(vl\b|-vl|vision|llama-4|scout|maverick|gemma-?3|gemma-?4|pixtral|llava|omni|kimi-vl|glm-4\.\dv|minicpm-v|internvl|qvq)/i;
+const NOT = /(whisper|tts|speech|audio|guard|embed|rerank|orpheus|playai)/i;
 const DEFAULT_MODELS = ['groq:meta-llama/llama-4-scout-17b-16e-instruct', 'nebius:Qwen/Qwen2.5-VL-72B-Instruct', 'groq:meta-llama/llama-4-maverick-17b-128e-instruct'];
 
-function models() {
-  const list = (env('VISION_MODELS') || '').split(',').map((s) => s.trim()).filter(Boolean);
+function named() {
+  const list = (env('VISION_MODELS') || '').split(',').map((x) => x.trim()).filter(Boolean);
   return (list.length ? list : DEFAULT_MODELS).flatMap((entry) => {
     const at = entry.indexOf(':');
-    const p = PROVIDERS[entry.slice(0, at)];
+    const name = entry.slice(0, at);
     const model = entry.slice(at + 1);
-    return p && model && p.key() ? [{ name: entry.slice(0, at), url: p.url, key: p.key(), model }] : [];
+    return PROVIDERS[name] && model && PROVIDERS[name].key() ? [{ name, model }] : [];
   });
 }
 
-export const visionReady = () => models().length > 0;
+// What each provider has now: a Set of model ids, or null when the list could not be read (then the named
+// models are tried as they are).
+const listed = new Map();
+async function available(name) {
+  const hit = listed.get(name);
+  if (hit && Date.now() - hit.at < 10 * 60 * 1000) return hit.ids;
+  const p = PROVIDERS[name];
+  let ids = null;
+  try {
+    const r = await fetchWithTimeout(`${p.base}/models`, { headers: { Authorization: `Bearer ${p.key()}` } }, 6000);
+    if (r.ok) {
+      const data = await r.json();
+      const list = (Array.isArray(data?.data) ? data.data : Array.isArray(data) ? data : []).map((m) => String(m?.id || '')).filter(Boolean);
+      if (list.length) ids = new Set(list);
+    }
+  } catch {}
+  listed.set(name, { at: Date.now(), ids });
+  return ids;
+}
+
+/** The models to try, in order: the named ones the provider still has, then the image models it lists. */
+export async function visionModels() {
+  const names = Object.keys(PROVIDERS).filter((n) => PROVIDERS[n].key());
+  const lists = Object.fromEntries(await Promise.all(names.map(async (n) => [n, await available(n)])));
+  const out = [];
+  const seen = new Set();
+  const add = (name, model) => {
+    const id = `${name}:${model}`;
+    if (seen.has(id)) return;
+    seen.add(id);
+    out.push({ name, model, url: `${PROVIDERS[name].base}/chat/completions`, key: PROVIDERS[name].key() });
+  };
+  for (const c of named()) if (!lists[c.name] || lists[c.name].has(c.model)) add(c.name, c.model);
+  for (const n of names) for (const id of lists[n] || []) if (SEES.test(id) && !NOT.test(id)) add(n, id);
+  return out;
+}
+
+export const visionReady = () => Object.values(PROVIDERS).some((p) => p.key());
 
 const PROMPT = `You draw simple cartoon avatars. Look at the photo of one person and choose the avatar parts that match them best.
 Reply with JSON only, no other text:
@@ -49,8 +91,10 @@ function parse(text) {
  * Throws when no model could answer, so the app can offer to choose the parts by hand.
  */
 export async function partsFromPhoto(image, { budgetMs = 40000 } = {}) {
-  const list = models();
+  const list = (await visionModels()).slice(0, 6);
   if (!list.length) throw Object.assign(new Error('no vision model'), { code: 'no_vision' });
+  // What was tried and how it ended (model names and status codes only), for the request log.
+  const tried = [];
   const started = Date.now();
   let lastErr;
   for (const c of list) {
@@ -70,15 +114,17 @@ export async function partsFromPhoto(image, { budgetMs = 40000 } = {}) {
       if (!r.ok) {
         // Only the status: the error text can repeat the request.
         lastErr = new Error(`vision ${c.name} ${r.status}`);
+        tried.push(`${c.name}:${c.model} ${r.status}`);
         continue;
       }
       const data = await r.json();
       const json = parse(data?.choices?.[0]?.message?.content);
-      if (!json) { lastErr = new Error(`vision ${c.name}: no json`); continue; }
+      if (!json) { lastErr = new Error(`vision ${c.name}: no json`); tried.push(`${c.name}:${c.model} no json`); continue; }
       return { parts: json, face: json.face !== false, model: `${c.name}:${c.model}` };
     } catch (e) {
       lastErr = e;
+      tried.push(`${c.name}:${c.model} ${e?.name === 'AbortError' ? 'timeout' : 'error'}`);
     }
   }
-  throw lastErr || new Error('vision failed');
+  throw Object.assign(lastErr || new Error('vision failed'), { tried });
 }
