@@ -100,7 +100,8 @@ export default function CallScreen() {
     const v = VOICES.find((x) => x.key === coachKey) || VOICES[0];
     return m ? { key: m.key, title: t(m.title), name: v.name, role: t(m.with), voice: v.key, custom: null } : null;
   }, [scene, sid, scenarios, coachKey, mirror, t]);
-  const gender = VOICES.find((v) => v.key === cast?.voice)?.gender || 'female';
+  // The mirror is drawn as the learner chose (woman or man); everyone else follows their voice.
+  const gender = (scene === 'mirror' && mirror?.gender) || VOICES.find((v) => v.key === cast?.voice)?.gender || 'female';
   const face = useFace();
   const look = useMemo(() => (face ? face.fullLook(cast?.custom?.look, cast?.name || '', gender) : null), [face, cast, gender]);
   const room = face && look ? face.ROOM[look.outfit] : WALL;

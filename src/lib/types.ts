@@ -212,7 +212,7 @@ export type Profile = {
    * The learner's mirror: their own cartoon, made from a photo they chose to send or picked by hand, and the AI
    * voice it speaks with (src/lib/mirror.ts). Only the cartoon's parts are kept, never the photo. Optional.
    */
-  mirror?: { look: import('./look').LookHint; voice: import('./scenarios').VoiceKey; at: number; fromPhoto?: boolean } | null;
+  mirror?: { look: import('./look').LookHint; voice: import('./scenarios').VoiceKey; at: number; fromPhoto?: boolean; gender?: 'female' | 'male' } | null;
   /** Conversations the learner described to rehearse with an AI (Practice your meeting, "Create your own scenario"). */
   scenarios?: import('./scenarios').Scenario[];
   /**

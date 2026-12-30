@@ -60,3 +60,10 @@ test('eye shape and colour are kept when known and default to round and dark', (
   assert.equal(plain.eyeColor, 'dark');
   assert.equal(fullLook({ eyes: 'wide', eyeColor: 'blue' }, 'Sam', 'male').eyes, 'wide');
 });
+
+test('new clothes and a clothes colour are kept; an unknown colour is dropped', () => {
+  assert.deepEqual(cleanLook({ outfit: 'hoodie', outfitColor: 'purple' }), { outfit: 'hoodie', outfitColor: 'purple' });
+  assert.deepEqual(cleanLook({ outfit: 'abaya', outfitColor: 'gold' }), { outfit: 'abaya' });
+  assert.equal(fullLook({ outfit: 'dress' }, 'Sam', 'female').outfitColor, undefined, 'no colour unless one was chosen');
+  assert.equal(fullLook({ outfitColor: 'teal' }, 'Sam', 'female').outfitColor, 'teal');
+});

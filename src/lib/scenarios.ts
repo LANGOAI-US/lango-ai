@@ -161,7 +161,7 @@ export const newScenarioId = (now: number) => `sc${now.toString(36)}${Math.rando
 // Kept here, with no drawing code, because this file is already in the app's first download: the drawing and
 // src/lib/look.ts load only with a screen that shows a face.
 
-export type Mirror = { look: LookHint; voice: VoiceKey; at: number; fromPhoto?: boolean };
+export type Mirror = { look: LookHint; voice: VoiceKey; at: number; fromPhoto?: boolean; /** Chosen on My mirror; older mirrors follow their voice. */ gender?: 'female' | 'male' };
 
 /** The saved mirror, read safely from data of any version. Null when there is none. The look is checked where it is drawn (`fullLook`). */
 export function mirrorOf(raw: unknown): Mirror | null {
@@ -169,7 +169,7 @@ export function mirrorOf(raw: unknown): Mirror | null {
   const m = raw as Partial<Mirror>;
   const look = m.look && typeof m.look === 'object' && !Array.isArray(m.look) ? m.look : null;
   if (!look) return null;
-  return { look, voice: isVoice(m.voice) ? m.voice : 'maya', at: Number(m.at) || 0, ...(m.fromPhoto ? { fromPhoto: true } : null) };
+  return { look, voice: isVoice(m.voice) ? m.voice : 'maya', at: Number(m.at) || 0, ...(m.fromPhoto ? { fromPhoto: true } : null), ...(m.gender === 'female' || m.gender === 'male' ? { gender: m.gender } : null) };
 }
 
 /** A starting look before the learner has chosen anything. */
