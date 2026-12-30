@@ -8,7 +8,8 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter } from 'expo-router';
 import { T, tap } from './ui';
-import { MirrorBuddy, useMirror } from './MirrorBuddy';
+import { MirrorBuddy } from './MirrorBuddy';
+import { useMirror } from '@/lib/useMirror';
 import { growth, type MirrorDay } from '@/lib/mirrorDay';
 import { colors, radius, shadow } from '@/lib/theme';
 import { dirIcon } from '@/lib/i18n';
@@ -31,7 +32,7 @@ export function MirrorMessage({ day, cheer }: { day: MirrorDay; cheer?: number }
         <View style={styles.bubble}>
           <View style={styles.tail} />
           <T w="semibold" size={12} color={colors.inkSoft}>{when}</T>
-          <T w="bold" size={19} numberOfLines={3} style={{ marginTop: 2, lineHeight: 26 }} content>{`\u201C${today.example.quote}\u201D`}</T>
+          <T w="bold" size={19} numberOfLines={2} style={{ marginTop: 2, lineHeight: 26, minHeight: 52 }} content>{`\u201C${today.example.quote}\u201D`}</T>
         </View>
       </View>
       <Pressable onPress={go} accessibilityRole="button" accessibilityLabel={`${when} ${today.example.quote}. ${t('Say it better')}`} style={({ pressed }) => [styles.go, { transform: [{ scale: pressed ? 0.98 : 1 }] }]}>

@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { FOCUS, daysAgo, growth, mirrorDay, museum } from '../src/lib/mirrorDay.ts';
+import { FOCUS, daysAgo, growth, mirrorDay } from '../src/lib/mirrorDay.ts';
+import { museum } from '../src/lib/museum.ts';
 import { priority, statusOf } from '../src/lib/skills.ts';
 import type { Skill } from '../src/lib/types.ts';
 

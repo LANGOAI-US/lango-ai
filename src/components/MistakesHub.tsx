@@ -164,14 +164,17 @@ export default function MistakesHub() {
   // The mirror grows with every mistake said right at least once (never by itself). When that happens on this
   // visit, it says so.
   const mirrorGrowth = growth(day.saidRight);
-  const [stageAtOpen] = useState(mirrorGrowth.stage);
+  // The stage before this card's answer: kept up to date until an answer is being checked, so "I just grew" is said
+  // only for the answer that really did it.
+  const [stageBefore, setStageBefore] = useState(mirrorGrowth.stage);
+  if (stage !== 'fixed' && stage !== 'checking' && stageBefore !== mirrorGrowth.stage) setStageBefore(mirrorGrowth.stage);
   const left = mirrorGrowth.need - mirrorGrowth.have;
   const ago = example ? daysAgo(example.at, now) : 0;
   const mirrorSays = stage === 'fix' ? t('Now say it with me.')
     : stage === 'listening' ? t("I'm listening.")
     : stage === 'checking' ? t('Checking...')
     : stage === 'almost' ? t('Almost there. Try once more.')
-    : stage === 'fixed' ? t(mirrorGrowth.stage > stageAtOpen ? 'Yes! You fixed it. I just grew.' : 'Yes! You fixed it.')
+    : stage === 'fixed' ? t(mirrorGrowth.stage > stageBefore ? 'Yes! You fixed it. I just grew.' : 'Yes! You fixed it.')
     : ago === 0 ? t('You said this today. Say it better now?') : ago === 1 ? t('You said this yesterday. Say it better today?') : t('You said this {n} days ago. Say it better today?', { n: ago });
   // The report is closed until it is asked for, unless there is no sentence to open with (only filler words).
   const [asked, setAsked] = useState(false);
@@ -280,7 +283,7 @@ export default function MistakesHub() {
                   {pause}
 
                   {/* What fixing them gives: the mirror grows, and the mistakes no longer made are kept in the museum. Real counts only. */}
-                  <Pressable onPress={() => { tap(); router.push('/museum'); }} accessibilityRole="button" accessibilityLabel={`${t('Your mirror grows with you')}. ${t('Stage {n}', { n: mirrorGrowth.stage })}. ${t('Museum of old mistakes')}`} style={({ pressed }) => [styles.card, styles.grow, { opacity: pressed ? 0.9 : 1 }]}>
+                  <Pressable onPress={() => { tap(); router.push('/museum'); }} accessibilityRole="button" accessibilityLabel={`${t('Your mirror grows with you')}. ${mirrorGrowth.stage ? `${t('Stage {n}', { n: mirrorGrowth.stage })}. ` : ''}${t('Museum of old mistakes')}`} style={({ pressed }) => [styles.card, styles.grow, { opacity: pressed ? 0.9 : 1 }]}>
                     <MirrorBuddy size={Math.min(76, 48 + mirrorGrowth.stage * 5)} stage={mirrorGrowth.stage} still ring="#FFE29A" />
                     <View style={{ flex: 1, minWidth: 0 }}>
                       <T w="bold" size={15}>{t('Your mirror grows with you')}</T>

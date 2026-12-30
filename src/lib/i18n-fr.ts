@@ -1689,7 +1689,6 @@ export const FR: Record<string, string> = {
   "Raise your level.": "Monte de niveau.",
   "Then see how you performed.": "Puis vois comment tu t'en es sorti.",
   "Tap a colour to fix it.": "Touche une couleur pour corriger.",
-  "Show all": "Tout afficher",
   "Show less": "Réduire",
   "Hear yourself": "Écoute-toi",
   "A short silent pause sounds more confident.": "Un court silence fait plus assuré.",
@@ -2201,4 +2200,5 @@ export const FR: Record<string, string> = {
   "On their way": "En chemin",
   "Said right at least once. Keep using them.": "Dites correctement au moins une fois. Continue à les utiliser.",
   "Yes! You fixed it. I just grew.": "Oui ! Tu l'as corrigé. Je viens de grandir.",
+  "Show more": "Afficher plus",
 };

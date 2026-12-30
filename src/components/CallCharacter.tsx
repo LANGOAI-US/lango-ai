@@ -186,18 +186,27 @@ export const CallCharacter = memo(function CallCharacter({ look, gender, mood = 
   const smile = look.mood === 'friendly' ? 'M103 147 Q120 163 137 147' : look.mood === 'serious' ? 'M106 153 Q120 150 134 153' : 'M105 150 Q120 157 135 150';
 
   const bob = breath.interpolate({ inputRange: [0, 1], outputRange: [0, -3 * k] });
-  const breathWeb = useMemo(() => ({ animationKeyframes: [{ '0%': { transform: 'translateY(0px)' }, '100%': { transform: `translateY(${(-3 * k).toFixed(2)}px)` } }], animationDuration: '1900ms', animationDirection: 'alternate', animationIterationCount: 'infinite', animationTimingFunction: 'ease-in-out' }) as object, [k]);
   const rotate = tilt.interpolate({ inputRange: [-1, 1], outputRange: ['-4deg', '5deg'] });
   const browY = brow.interpolate({ inputRange: [0, 1], outputRange: [0, -4 * k] });
   const eyeY = gaze.interpolate({ inputRange: [0, 1], outputRange: [0, -3 * k] });
-  // Room noise stays a closed mouth; a voice opens it.
-  const lips = useMemo(() => (echo && mood === 'listening' ? echo.interpolate({ inputRange: [0, 0.3, 0.85], outputRange: [0.08, 0.08, 0.9], extrapolate: 'clamp' }) : mouth.interpolate({ inputRange: [0, 1], outputRange: [0, 1] })), [echo, mood, mouth]);
+  // The learner's own voice (the mirror on a practice card): the mouth takes one of three shapes, and the view is
+  // touched only when the shape changes. Room noise stays a closed mouth.
+  useEffect(() => {
+    if (!echo || mood !== 'listening') return;
+    let shape = 0.08;
+    const id = echo.addListener(({ value }) => {
+      const next = value < 0.3 ? 0.08 : value < 0.6 ? 0.45 : 0.85;
+      if (next !== shape) { shape = next; mouth.setValue(next); }
+    });
+    return () => { echo.removeListener(id); mouth.setValue(0.08); };
+  }, [echo, mood, mouth]);
+  const lips = mouth;
   const closed = lips.interpolate({ inputRange: [0.08, 0.2], outputRange: [1, 0], extrapolate: 'clamp' });
   const open = lips.interpolate({ inputRange: [0.08, 0.2], outputRange: [0, 1], extrapolate: 'clamp' });
   const at = (x: number, y: number, w: number, h: number) => ({ position: 'absolute' as const, left: (x - w / 2) * k, top: (y - h / 2) * k, width: w * k, height: h * k });
 
   return (
-    <Animated.View style={[{ width: W * k, height: H * k }, NATIVE ? { transform: [{ translateY: bob }] } : reduced ? null : breathWeb]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+    <Animated.View style={[{ width: W * k, height: H * k }, NATIVE ? { transform: [{ translateY: bob }] } : reduced ? null : styles.breathWeb]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       {/* Shoulders and clothes */}
       <Svg width={W * k} height={H * k} viewBox={`0 0 ${W} ${H}`} style={StyleSheet.absoluteFill}>
         <Defs>
@@ -340,7 +349,7 @@ export const CallCharacter = memo(function CallCharacter({ look, gender, mood = 
         <Animated.View style={[at(141, 99, 24, browH), { backgroundColor: browColor, borderRadius: 3 * k, transform: [{ translateY: browY }, { rotate: `${-browTilt}deg` }] }]} />
         {/* Eyes */}
         {[99, 141].map((x) => (
-          <Animated.View key={x} style={[at(x, 116, eye.w, eye.h), styles.eye, eyeRadius(x < 120), NATIVE ? { transform: [{ scaleY: blink }] } : reduced ? null : BLINK_WEB]}>
+          <Animated.View key={x} style={[at(x, 116, eye.w, eye.h), styles.eye, eyeRadius(x < 120), NATIVE ? { transform: [{ scaleY: blink }] } : reduced ? null : styles.blinkWeb]}>
             {/* The coloured iris, its dark pupil and a light spot. */}
             <Animated.View style={{ width: eye.iris * k, height: eye.iris * k, borderRadius: (eye.iris / 2) * k, backgroundColor: iris, alignItems: 'center', justifyContent: 'center', transform: [{ translateY: eyeY }] }}>
               {look.eyeColor !== 'dark' ? <View style={{ width: eye.iris * 0.5 * k, height: eye.iris * 0.5 * k, borderRadius: eye.iris * 0.25 * k, backgroundColor: '#1D1722' }} /> : null}
@@ -386,10 +395,13 @@ export const CallCharacter = memo(function CallCharacter({ look, gender, mood = 
   );
 });
 
-// One quick blink in every cycle of a little over four seconds, run by the browser itself.
-const BLINK_WEB = { animationKeyframes: [{ '0%': { transform: 'scaleY(1)' }, '93%': { transform: 'scaleY(1)' }, '96%': { transform: 'scaleY(0.1)' }, '100%': { transform: 'scaleY(1)' } }], animationDuration: '4300ms', animationIterationCount: 'infinite', animationTimingFunction: 'linear' } as object;
-
 const styles = StyleSheet.create({
+  // In a browser the breath and the blink are run by the browser itself. They must be made here, with
+  // StyleSheet.create: react-native-web gives no keyframes to a plain style object, and the face would stay still.
+  // 3 units of the drawing's 280 is 1.07% of its height, at any size.
+  breathWeb: { animationKeyframes: [{ '0%': { transform: 'translateY(0%)' }, '100%': { transform: 'translateY(-1.07%)' } }], animationDuration: '1900ms', animationDirection: 'alternate', animationIterationCount: 'infinite', animationTimingFunction: 'ease-in-out' } as object,
+  // One quick blink in every cycle of a little over four seconds.
+  blinkWeb: { animationKeyframes: [{ '0%': { transform: 'scaleY(1)' }, '93%': { transform: 'scaleY(1)' }, '96%': { transform: 'scaleY(0.1)' }, '100%': { transform: 'scaleY(1)' } }], animationDuration: '4300ms', animationIterationCount: 'infinite', animationTimingFunction: 'linear' } as object,
   eye: { backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   mouth: { backgroundColor: '#7A1F2B', overflow: 'hidden', alignItems: 'center', justifyContent: 'flex-end' },
   tongue: { backgroundColor: '#E2697A', marginBottom: 1 },

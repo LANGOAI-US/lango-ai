@@ -1655,7 +1655,6 @@ export const AR: Record<string, string> = {
   "Raise your level.": "ارفع مستواك.",
   "Then see how you performed.": "وبعدها شوف كيف كان أداؤك.",
   "Tap a colour to fix it.": "اكبس على اللون عشان تصلّحه.",
-  "Show all": "عرض الكل",
   "Show less": "عرض أقل",
   "Hear yourself": "اسمع حالك",
   "A short silent pause sounds more confident.": "وقفة صغيرة صامتة بتبيّن ثقة أكتر.",
@@ -2239,4 +2238,5 @@ export const AR: Record<string, string> = {
   "On their way": "في الطريق",
   "Said right at least once. Keep using them.": "قلتها بالشكل الصحيح مرة على الأقل. واصل استخدامها.",
   "Yes! You fixed it. I just grew.": "نعم! لقد أصلحتها. وأنا كبرت للتو.",
+  "Show more": "عرض المزيد",
 };

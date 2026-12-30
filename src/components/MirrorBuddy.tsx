@@ -10,7 +10,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useIsFocused } from 'expo-router';
 import { T } from './ui';
 import type { CallMood } from './CallCharacter';
-import { DEFAULT_LOOK, VOICES, mirrorOf, type VoiceKey } from '@/lib/scenarios';
+import { DEFAULT_LOOK, VOICES, mirrorOf } from '@/lib/scenarios';
 import { useStore } from '@/lib/store';
 import { useReducedMotion } from '@/lib/useReducedMotion';
 import { colors } from '@/lib/theme';
@@ -28,15 +28,6 @@ function useFace(): Face | null {
     return () => { on = false; if (timer) clearTimeout(timer); };
   }, []);
   return face;
-}
-
-/** The learner's saved mirror: whether they made one, and the AI voice they chose for it. */
-export function useMirror(): { made: boolean; voice: VoiceKey | undefined } {
-  const raw = useStore().profile?.mirror;
-  return useMemo(() => {
-    const m = mirrorOf(raw);
-    return { made: !!m, voice: m?.voice };
-  }, [raw]);
 }
 
 export function MirrorBuddy({ size = 64, mood = 'idle', line, lineKey, echo, cheer = 0, ai, ring = colors.white, onPress, label, stage = 0, still }: {

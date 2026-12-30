@@ -15,15 +15,16 @@ import { MirrorBuddy } from './MirrorBuddy';
 import { useStore } from '@/lib/store';
 import { usePracticeLanguage } from '@/lib/usePractice';
 import { statusOf } from '@/lib/skills';
-import { growth, museum } from '@/lib/mirrorDay';
+import { growth } from '@/lib/mirrorDay';
+import { museum } from '@/lib/museum';
 import { skillTitle } from '@/lib/skillText';
 import { useReducedMotion } from '@/lib/useReducedMotion';
 import { colors, radius, shadow } from '@/lib/theme';
 import { dirIcon } from '@/lib/i18n';
 import { useT } from '@/lib/useT';
 
-/** Exhibits and rows shown before "Show all". */
-const FIRST = 12;
+/** Exhibits and rows shown at first, and added by each tap on "Show more": the page never draws a whole long history at once. */
+const STEP = 12;
 
 export default function MistakeMuseum() {
   const { t } = useT();
@@ -35,7 +36,7 @@ export default function MistakeMuseum() {
   const [now] = useState(() => Date.now());
   const skills = learning?.skills;
   const { gone, onTheWay } = useMemo(() => museum(skills, target, statusOf), [skills, target]);
-  const [all, setAll] = useState(false);
+  const [shown, setShown] = useState(STEP);
   const rise = reduced ? 0 : 10;
   const stage = growth(gone.length + onTheWay.length).stage;
   const back = () => (router.canGoBack() ? router.back() : router.replace('/mistakes'));
@@ -55,10 +56,10 @@ export default function MistakeMuseum() {
           <T w="bold" size={16} style={{ marginTop: 22 }} accessibilityRole="header">{t('No longer made')}{gone.length ? ` · ${gone.length}` : ''}</T>
           {gone.length ? (
             <View style={{ marginTop: 10, gap: 12 }}>
-              {gone.slice(0, all ? undefined : FIRST).map((s, k) => {
+              {gone.slice(0, shown).map((s, k) => {
                 const e = s.examples.find((x) => x.fix && x.quote);
                 return (
-                  <FadeIn key={s.id} delay={Math.min(k, 6) * 50} rise={rise}>
+                  <FadeIn key={s.id} delay={Math.min(k % STEP, 6) * 50} rise={rise}>
                     <Pressable onPress={() => { tap(); router.push({ pathname: '/progress', params: { id: s.id } }); }} accessibilityRole="button" accessibilityLabel={`${skillTitle(s)}. ${e ? `${e.quote}. ${e.fix}` : ''}`} style={({ pressed }) => [styles.exhibit, { opacity: pressed ? 0.9 : 1 }]}>
                       <View style={styles.plate}>
                         <Ionicons name="ribbon" size={14} color="#7A5200" />
@@ -91,13 +92,13 @@ export default function MistakeMuseum() {
               <T w="bold" size={16} style={{ marginTop: 24 }} accessibilityRole="header">{t('On their way')} · {onTheWay.length}</T>
               <T size={13} color={colors.inkSoft} style={{ marginTop: 2 }}>{t('Said right at least once. Keep using them.')}</T>
               <View style={{ marginTop: 10 }}>
-                {onTheWay.slice(0, all ? undefined : FIRST).map((s) => <SkillRow key={s.id} skill={s} now={now} onPress={() => router.push({ pathname: '/skill', params: { id: s.id } })} />)}
+                {onTheWay.slice(0, shown).map((s) => <SkillRow key={s.id} skill={s} now={now} onPress={() => router.push({ pathname: '/skill', params: { id: s.id } })} />)}
               </View>
             </>
           ) : null}
-          {!all && (gone.length > FIRST || onTheWay.length > FIRST) ? (
-            <Pressable onPress={() => { tap(); setAll(true); }} accessibilityRole="button" style={styles.more}>
-              <T w="semibold" size={14} color={colors.brand}>{t('Show all')}</T>
+          {gone.length > shown || onTheWay.length > shown ? (
+            <Pressable onPress={() => { tap(); setShown((n) => n + STEP); }} accessibilityRole="button" style={styles.more}>
+              <T w="semibold" size={14} color={colors.brand}>{t('Show more')}</T>
             </Pressable>
           ) : null}
         </View>

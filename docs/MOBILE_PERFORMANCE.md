@@ -726,3 +726,23 @@ card fits 320 x 568), `scripts/e2e/layout.cjs` 420 of 420, `scripts/e2e/call-iph
 the call's person changed). Not tested: a real phone, Safari, the native builds (there the face uses the native
 driver as it did on calls), the mouth with a real voice in the mic, a screen reader, an account with hundreds of
 recordings, `santa-iphone.cjs` (its code was not touched).
+
+**Later the same night: the mirror grows, the museum, and the second review.** The mirror gets a star for
+mistakes said right (stages at 1, 3, 6 and 10; `growth` in `src/lib/mirrorDay.ts`), shown after the practice, and
+`/museum` lists the mistakes no longer made (`src/lib/museum.ts`, its own lazy page). The second review passed
+with notes, all fixed: the CSS breathing only runs from styles made with `StyleSheet.create` (an inline style gave
+`animation-name: none`), the mouth now moves between three shapes from a listener instead of every level change,
+Home keeps the card's height before it mounts (183 px, 223 with the link), and "I just grew" is said only when the
+stage really went up. Loading the mirror's frame with `React.lazy` from the card was tried and undone: it made
+Metro put a shared chunk and its runtime in the first download, which cost more than it saved.
+
+Final build, `node scripts/perf/measure.cjs <dir> 3`, master `354ba53` / branch, two alternating pairs: start
+bundle 675,322 / **678,920** bytes gzip (budget 680,000; **1,080 left**), cold load 4,004 and 3,995 / 4,098 and
+3,929 ms, script while idle 20 and 24 / 26 and 22 ms in 6 s, tab switch 357 and 333 / 375 and 368 ms, Practice
+open 245 and 241 / 240 and 306 ms (0 server calls, 0 recordings loaded), Learning records 328 and 301 / 314 and
+297 ms, 10 s of recording 880 and 823 / 860 and 816 ms, stop to results 1,366 and 1,337 / 1,452 and 1,291 ms,
+heap after 14.9 and 15.0 / 15.2 and 15.2 MB, 0 page errors. The container ran slow that night: master alone was
+over the load, idle and recording budgets, so read these as "the same as master", not as absolute numbers.
+`scripts/e2e/learning.cjs` 132 of 132 (AI mocked), `scripts/e2e/layout.cjs` 450 of 450 (now with `/museum`),
+`scripts/e2e/call-iphone.cjs` passes. Not tested: the same list as above, and the card's recording probe was not
+run again after the mouth change.

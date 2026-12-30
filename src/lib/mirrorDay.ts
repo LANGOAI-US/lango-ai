@@ -62,11 +62,3 @@ export function growth(right: number): { stage: number; have: number; need: numb
   const stage = Math.floor((Math.sqrt(8 * n + 1) - 1) / 2);
   return { stage, have: n - (stage * (stage + 1)) / 2, need: stage + 1 };
 }
-
-/** The museum: mistakes no longer made (mastered, newest first) and the ones on their way there (said right, last said right first). */
-export function museum(skills: Skill[] | undefined, target: Target, statusOf: Rank['statusOf']): { gone: Skill[]; onTheWay: Skill[] } {
-  const mine = (skills || []).filter((s) => s.target === target);
-  const gone = mine.filter((s) => statusOf(s) === 'mastered').sort((a, b) => (b.masteredAt || 0) - (a.masteredAt || 0));
-  const onTheWay = mine.filter((s) => statusOf(s) !== 'mastered' && saidRight(s)).sort((a, b) => (b.lastRightAt || 0) - (a.lastRightAt || 0));
-  return { gone, onTheWay };
-}

@@ -15,6 +15,7 @@ import { MeetingCard } from '@/components/MeetingCard';
 import { MethodSlides } from '@/components/MethodSlides';
 import { scoreOf } from '@/lib/score';
 import { Avatar } from '@/components/Avatar';
+import { mirrorOf } from '@/lib/scenarios';
 import { useMirrorDay } from '@/lib/useMirrorDay';
 import { FadeIn } from '@/components/FadeIn';
 import { HomeWelcome } from '@/components/HomeWelcome';
@@ -41,6 +42,9 @@ function greeting() {
 }
 
 
+// The height of the mirror's card (its sentence always takes two lines), and of the link under it shown until a mirror is made.
+const MIRROR_CARD = 183;
+const MIRROR_LINK = 40;
 const MirrorMessage = lazy(() => import('@/components/MirrorMessage'));
 
 type Idle = { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number; cancelIdleCallback?: (id: number) => void };
@@ -246,7 +250,7 @@ export default function Home() {
 
         {/* What the learner is met with: their mirror and one sentence they really said, not a count of mistakes. */}
         {/* The card is its own small file, loaded after Home; its place is kept so nothing jumps when it arrives. */}
-        {mirrorDay.today ? <View style={{ marginBottom: 14, minHeight: 168 }}><WhenCalm><Suspense fallback={null}><FadeIn><MirrorMessage day={mirrorDay} /></FadeIn></Suspense></WhenCalm></View> : null}
+        {mirrorDay.today ? <View style={{ marginBottom: 14, minHeight: mirrorOf(profile?.mirror) ? MIRROR_CARD : MIRROR_CARD + MIRROR_LINK }}><WhenCalm><Suspense fallback={null}><FadeIn><MirrorMessage day={mirrorDay} /></FadeIn></Suspense></WhenCalm></View> : null}
 
         {/* 1. The Live Coach is in the top of Home. Recording one conversation yourself is the second way. */}
         <FadeIn delay={30}>
