@@ -225,11 +225,11 @@ export default function Home() {
         <FadeIn delay={30}>
           <RecordCta second title={t('Or record yourself')} sub={t('30 seconds is enough.')} onPress={() => router.push('/practice')} />
           {/* Car mode, one tap from Home so it can be opened before driving. Nothing starts here. */}
-          <Pressable onPress={() => { tap(); router.push('/car'); }} style={({ pressed }) => [styles.rowCard, { marginTop: space.md, opacity: pressed ? 0.9 : 1 }]} accessibilityRole="button" accessibilityLabel={`${t('Car mode')}. ${t('Practise by voice while you drive')}`}>
+          <Pressable onPress={() => { tap(); router.push('/car'); }} style={({ pressed }) => [styles.rowCard, { marginTop: space.md, opacity: pressed ? 0.9 : 1 }]} accessibilityRole="button" accessibilityLabel={`${t('Drive Mode')}. ${t('Your speaking coach while you drive')}`}>
             <View style={styles.carIcon}><Ionicons name="car-sport" size={20} color={colors.white} /></View>
             <View style={{ flex: 1, minWidth: 0 }}>
-              <T w="semibold" size={15}>{t('Car mode')}</T>
-              <T size={13} color={colors.inkSoft}>{t('Practise by voice while you drive')}</T>
+              <T w="semibold" size={15}>{t('Drive Mode')}</T>
+              <T size={13} color={colors.inkSoft}>{t('Your speaking coach while you drive')}</T>
             </View>
             <Ionicons name={dirIcon('chevron-forward')} size={18} color={colors.inkFaint} />
           </Pressable>

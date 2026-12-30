@@ -94,7 +94,7 @@ export default function SessionsScreen() {
               <View style={[{ flex: 1 }, startSpace(14)]}>
                 <T w="medium" size={15} numberOfLines={2} content>{s.transcript}</T>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
-                  <Ionicons name={s.source === 'voice' ? 'mic' : s.source === 'talk' ? 'chatbubbles' : s.source === 'sample' ? 'play-circle' : 'create'} size={13} color={colors.inkFaint} />
+                  <Ionicons name={s.drive ? 'car-sport' : s.source === 'voice' ? 'mic' : s.source === 'talk' ? 'chatbubbles' : s.source === 'sample' ? 'play-circle' : 'create'} size={13} color={colors.inkFaint} />
                   {isSample(s) ? <View style={styles.sampleTag}><T w="semibold" size={11} color={colors.accent}>{t('Sample')}</T></View> : null}
                   <T size={12} color={colors.inkFaint}>{fmtDate(s.createdAt)} · {s.target && s.target !== 'en' ? `${t(s.target === 'ar' ? varietyLabel(s.variety) : targetName(s.target))} · ` : ''}{ctx ? t(ctx.label) : ''}{s.durationSec ? ` · ${fmtTime(s.durationSec)}` : ''}</T>
                 </View>

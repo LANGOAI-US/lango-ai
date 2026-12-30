@@ -89,7 +89,7 @@ const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_4 like Mac OS X) AppleWebK
 async function open(browser, o) {
   const ctx = await browser.newContext({ viewport: { width: o.width || 390, height: 760 }, isMobile: true, hasTouch: true, permissions: ['microphone'], deviceScaleFactor: SHOTS ? 2 : 1, ...(o.iphone ? { userAgent: IPHONE } : null) });
   const p = await ctx.newPage();
-  const s = { p, ctx, errs: [], sent: 0, other: [], spoken: [] };
+  const s = { p, ctx, errs: [], sent: 0, other: [], spoken: [], turns: [], wraps: 0 };
   p.on('pageerror', (e) => s.errs.push(e.message));
   await p.addInitScript(([u, own]) => {
     localStorage.setItem('lango:v1', JSON.stringify(u));
@@ -99,7 +99,7 @@ async function open(browser, o) {
       req.onupgradeneeded = () => req.result.createObjectStore('clips');
       req.onsuccess = () => { const bytes = Uint8Array.from(atob(own), (c) => c.charCodeAt(0)); req.result.transaction('clips', 'readwrite').objectStore('clips').put(new Blob([bytes], { type: 'audio/wav' }), 'car-s1'); };
     }
-  }, [user(o.lang || 'en', !!o.own, o.profile), o.own ? OWN : null]);
+  }, [user(o.lang || 'en', !!o.own, { drive: { mode: o.mode || 'cards' }, ...o.profile }), o.own ? OWN : null]);
   await p.addInitScript(diary);
   await p.route(/\/api\//, async (r) => {
     const u = new URL(r.request().url()).pathname;
@@ -107,10 +107,26 @@ async function open(browser, o) {
     if (u.endsWith('/speak')) { try { s.spoken.push(JSON.parse(r.request().postData()).text); } catch {} return json({ audio: VOICE, mimeType: 'audio/wav', voice: 'mock' }); }
     if (u.endsWith('/transcribe')) { const text = (o.answers || [])[s.sent++] ?? ''; return json({ text, duration: 2.5 }); }
     s.other.push(u);
+    if (u.endsWith('/agent')) {
+      // MOCKED coach: each turn of a conversation drive gets the next scripted answer of the run.
+      let body = {};
+      try { body = JSON.parse(r.request().postData()); } catch {}
+      if (body.mode === 'drive') {
+        s.turns.push(body);
+        const next = (o.coach || [])[s.turns.length - 1];
+        if (!next || next.fail) return r.fulfill({ status: 502, contentType: 'application/json', body: JSON.stringify({ error: 'The coach is busy. Please try again.' }) });
+        return json({ intent: 'none', mode: null, correction: null, weight: null, pronunciation: null, used: [], missed: [], done: false, ...next });
+      }
+      if (body.mode === 'wrap') {
+        s.wraps++;
+        if (o.noWrap) return r.fulfill({ status: 502, contentType: 'application/json', body: JSON.stringify({ error: 'The coach is busy. Please try again.' }) });
+        return json({ summary: 'You kept talking and fixed a past tense by yourself.', wins: ['You answered in full sentences.'], next: ['Keep an eye on the past tense after did not.'], practice: [], scores: { grammar: 6, vocabulary: 6, fluency: 7, clarity: 7 }, overall: 6.5 });
+      }
+    }
     return json({ ok: true });
   });
   await p.goto(`http://localhost:${server.address().port}/car`);
-  await p.waitForFunction(() => /Car mode|وضع السيارة/.test(document.body.innerText), null, { timeout: 20000 });
+  await p.waitForFunction(() => /Drive Mode|وضع القيادة/.test(document.body.innerText), null, { timeout: 20000 });
   return s;
 }
 const shot = async (p, name) => { if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await p.screenshot({ path: path.join(SHOTS, `${name}.png`) }); } };
@@ -122,8 +138,8 @@ async function ride(s, ms, names) {
   const t0 = Date.now();
   while (Date.now() - t0 < ms) {
     const x = await text(s.p);
-    for (const w of ['Listen', 'Your turn', 'Checking...', 'Paused', 'Tap the', 'The microphone is on. Say the sentence.']) if (x.includes(w)) { if (!seen.has(w) && names?.[w]) await shot(s.p, names[w]); seen.add(w); }
-    if (x.includes('Your drive')) break;
+    for (const w of ['Listen', 'Your turn', 'Checking...', 'Thinking...', 'Paused', 'Tap the', 'The microphone is on. Say the sentence.', 'The microphone is on. Answer when you are ready.']) if (x.includes(w)) { if (!seen.has(w) && names?.[w]) await shot(s.p, names[w]); seen.add(w); }
+    if (x.includes('Your drive') && !x.includes('Making your report')) break;
     if (names?.until && x.includes(names.until)) break;
     await s.p.waitForTimeout(120);
   }
@@ -258,12 +274,116 @@ async function leaving(browser) {
   await s.ctx.close();
 }
 
+const savedDrives = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('lango:v1')).sessions.filter((x) => x.drive).map((x) => ({ source: x.source, words: x.wordCount, transcript: x.transcript, grammar: x.analysis.grammar.length, summary: x.analysis.summary, drive: x.drive })));
+const profileNow = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('lango:v1')).profile);
+
+async function talk(browser) {
+  console.log('\nA conversation about the learner\'s own mistakes: corrected, said again right, "speak slower", "end the session"');
+  const s = await open(browser, { mode: 'mistakes', answers: ["I didn't went to the gym.", "Okay. I didn't go to the gym.", 'Can you speak slower please?', 'We were playing football with my brother.', "Let's end the session."],
+    coach: [
+      { reply: "Almost. Say: I didn't go to the gym. After didn't we use the base form. Can you say the whole sentence again?", correction: { said: "I didn't went", better: "I didn't go to the gym", why: 'After did not, the verb stays in its base form.', issue: 'Past tense' }, weight: 'repeat' },
+      { reply: 'Perfect, that was right. What did you do after work?' },
+      { reply: 'Of course, I will speak slower. What did you do after work?', intent: 'slower' },
+      { reply: 'Nice, were playing, that was exactly right. Who won?', used: [0] },
+      { reply: 'Good work today. Talk soon.', intent: 'end' },
+    ] });
+  const first = await text(s.p);
+  await s.p.getByText('Start the drive').click();
+  const r = await ride(s, 150000, { 'The microphone is on. Answer when you are ready.': 'talk-390-2-your-turn', 'Thinking...': 'talk-390-3-thinking' });
+  await s.p.waitForTimeout(1500);
+  const end = await text(s.p);
+  await shot(s.p, 'talk-390-4-report');
+  const log = await s.p.evaluate(() => window.__log);
+  const mic = await s.p.evaluate(() => window.__mic());
+  const drives = await savedDrives(s.p);
+  const skills = await stored(s.p);
+  const prof = await profileNow(s.p);
+  const d = drives[0]?.drive;
+  console.log(`  ${r.sec} s, ${s.sent} answers written down, ${s.turns.length} coach turns, ${s.spoken.length} voice lines asked for`);
+  check('the start screen names the mistakes it will work on, from the learner\'s own recordings', /Lango will work on: /.test(first), first.slice(0, 400));
+  check('it runs to its report with nothing pressed after Start', end.includes('Your drive') && end.includes('CORRECTED DURING THE DRIVE'), end.slice(0, 300));
+  check('the first line is fixed, so opening the drive asked no AI: five answers, five coach turns', s.turns.length === 5 && s.sent === 5, { turns: s.turns.length, sent: s.sent });
+  check('each turn carries the kind of drive, the learner\'s own focus points and how much to correct', s.turns.every((x) => x.drive === 'mistakes' && x.focus.length === 2 && x.focus.every((f) => f.wrong && f.right) && x.fix === 'after' && x.history[x.history.length - 1].role === 'me'), s.turns[0]);
+  check('the coach said hello by name and said how to stop', s.spoken.some((x) => x.startsWith('Hi Sam. Drive mode is on.') && x.includes('end the session')), s.spoken.slice(0, 2));
+  check('the correction was said out loud, not shown', s.spoken.some((x) => x.includes("Say: I didn't go to the gym")), s.spoken);
+  check('"speak slower" was understood and kept as the voice setting', prof.slowVoice === true, prof.slowVoice);
+  check('the goodbye says what happened: one mistake fixed, and where the report is', s.spoken.some((x) => x.includes('You fixed one of your mistakes yourself.') && x.includes('Your report is in Lango')), s.spoken[s.spoken.length - 1]);
+  check('one drive is saved, once, as a conversation with its corrections', drives.length === 1 && drives[0].source === 'talk' && d.mode === 'mistakes' && d.turns === 5 && d.corrections.length === 1 && d.corrections[0].fixed === true && d.corrections[0].weight === 'repeat' && drives[0].grammar === 1 && s.wraps === 1, { drives, wraps: s.wraps });
+  check('speaking time is the real length of the answers', d && d.spokeSec > 5 && d.spokeSec < d.totalSec, d && { spoke: d.spokeSec, total: d.totalSec });
+  check('the focus point used right in a sentence of their own is counted, and saved to the learning profile', d && d.focus.some((f) => f.used === 1) && skills.some((k) => k.attempts.some((a) => a.via === 'voice' && a.ok)), { focus: d && d.focus, skills });
+  check('the report shows the sentence said again right, and no comparison without an earlier drive', end.includes('You said it again, right') && !end.includes('COMPARED WITH YOUR LAST DRIVES'), end.slice(0, 600));
+  check('the screen never asked for a tap', !r.seen.has('Paused') && !r.seen.has('Tap the'), [...r.seen]);
+  check('the screen showed when the microphone was on', r.seen.has('The microphone is on. Answer when you are ready.') && r.seen.has('Listen'), [...r.seen]);
+  check('the microphone hears nothing while anything is played', log.heardWhileTalking === 0, log.heardWhileTalking);
+  check('the microphone is closed after the drive', !mic.live, mic);
+  check('no page errors', !s.errs.length, s.errs);
+  await s.ctx.close();
+}
+
+async function menu(browser) {
+  console.log('\n"Ask me when I start": the learner says they have a presentation, then "stop". The summary cannot be had');
+  const s = await open(browser, { mode: 'ask', noWrap: true, answers: ['I have a presentation tomorrow, help me prepare.', 'It is about our new app for small shops.', 'Stop.'],
+    coach: [
+      { reply: "Let's get your presentation ready. What is it about?", intent: 'mode', mode: 'presentation' },
+      { reply: 'A new app for small shops, nice. Who is the audience?' },
+    ] });
+  await s.p.getByText('Start the drive').click();
+  const r = await ride(s, 120000);
+  await s.p.waitForTimeout(1500);
+  const end = await text(s.p);
+  const drives = await savedDrives(s.p);
+  const log = await s.p.evaluate(() => window.__log);
+  console.log(`  ${r.sec} s, ${s.sent} answers written down, ${s.turns.length} coach turns`);
+  check('the coach asks what to practise, and the answer in the learner\'s own words chooses the drive', s.spoken.some((x) => x.startsWith('What would you like to do?')) && s.turns[0]?.drive === 'menu' && s.turns[1]?.drive === 'presentation', { spoken: s.spoken, drives: s.turns.map((x) => x.drive) });
+  check('the first lines of the preparation are sent as its setup', s.turns[1]?.setup?.some((m) => m.text.includes('What is it about?')), s.turns[1]?.setup);
+  check('"stop" ends it at once on the phone: no coach turn for it', s.turns.length === 2 && s.sent === 3, { turns: s.turns.length, sent: s.sent });
+  check('the drive is saved even though the summary could not be had, and the report says so', drives.length === 1 && drives[0].drive.mode === 'presentation' && end.includes('could not write a summary'), { drives, end: end.slice(0, 300) });
+  check('what was said to the menu is not part of the practice', drives[0] && !drives[0].transcript.includes('help me prepare') && drives[0].transcript.includes('small shops'), drives[0]?.transcript);
+  check('the microphone hears nothing while anything is played', log.heardWhileTalking === 0, log.heardWhileTalking);
+  check('the screen never asked for a tap', !r.seen.has('Paused') && !r.seen.has('Tap the'), [...r.seen]);
+  check('no page errors', !s.errs.length, s.errs);
+  await s.ctx.close();
+}
+
+async function trouble(browser) {
+  console.log('\nThe coach cannot be reached during a conversation');
+  const s = await open(browser, { mode: 'daily', answers: ['My day is good.', 'My day is good.'], coach: [{ fail: true }, { fail: true }] });
+  await s.p.getByText('Start the drive').click();
+  const r = await ride(s, 120000);
+  await s.p.waitForTimeout(1200);
+  const end = await text(s.p);
+  const mic = await s.p.evaluate(() => window.__mic());
+  const drives = await savedDrives(s.p);
+  console.log(`  ${r.sec} s`);
+  check('it asks for the answer once more, then says it cannot go on and ends by itself', s.spoken.includes('I did not hear you. Take your time, and answer when you can.') && s.spoken.some((x) => x.startsWith('I cannot go on right now')) && end.includes('Your drive') && !mic.live, { spoken: s.spoken, end: end.slice(0, 200) });
+  check('nothing is saved from a drive in which the coach never answered', drives.length === 0 && s.wraps === 0 && end.includes('Nothing was said in this drive'), { drives, end: end.slice(0, 200) });
+  check('the screen never asked for a tap', !r.seen.has('Paused') && !r.seen.has('Tap the'), [...r.seen]);
+  check('no page errors', !s.errs.length, s.errs);
+  await s.ctx.close();
+}
+
+async function quiet(browser) {
+  console.log('\nA conversation with a person who says nothing: it ends by itself');
+  const s = await open(browser, { mode: 'daily', answers: ['should never be asked'], coach: [] });
+  await s.p.getByText('Start the drive').click();
+  const r = await ride(s, 150000);
+  await s.p.waitForTimeout(1200);
+  const end = await text(s.p);
+  const mic = await s.p.evaluate(() => window.__mic());
+  console.log(`  ${r.sec} s`);
+  check('the coach asks once more, then says so and ends by itself; nothing was sent', s.spoken.includes('I did not hear you. Take your time, and answer when you can.') && s.spoken.some((x) => x.startsWith('I still cannot hear you, so I am ending the drive')) && end.includes('Your drive') && s.sent === 0 && s.turns.length === 0 && !mic.live, { spoken: s.spoken, sent: s.sent, mic });
+  check('the screen never asked for a tap', !r.seen.has('Paused') && !/Tap the/.test(end), [...r.seen]);
+  check('no page errors', !s.errs.length, s.errs);
+  await s.ctx.close();
+}
+
 async function looks(browser) {
   if (!SHOTS) return;
   for (const [lang, width] of [['ar', 390], ['en', 320]]) {
     const s = await open(browser, { lang, width, own: true, answers: ['We were playing football.', 'Yesterday I went to school.'] });
     await s.p.waitForTimeout(600);
     await shot(s.p, `${lang}-${width}-1-start`);
+    await s.p.screenshot({ path: path.join(SHOTS, `${lang}-${width}-0-start-full.png`), fullPage: true });
     await s.p.locator('[role="button"]').filter({ hasText: lang === 'ar' ? 'ابدأ الرحلة' : 'Start the drive' }).click();
     const t0 = Date.now();
     let turn = false;
@@ -286,10 +406,12 @@ server.listen(0, async () => {
   await Promise.all([run(drive, b), run(words, b)]);
   await Promise.all([run(iphone, b), run(noTap, b)]);
   await run(leaving, b);
+  await Promise.all([run(talk, b), run(menu, b)]);
+  await run(trouble, b);
   await run(looks, b);
   await b.close();
   b = await launch(SILENT);
-  await run(silence, b);
+  await Promise.all([run(silence, b), run(quiet, b)]);
   await b.close();
   server.close();
   console.log(bad ? `\n${bad} checks failed` : '\nall checks passed  (not a real phone or car, all AI answers and voices mocked)');

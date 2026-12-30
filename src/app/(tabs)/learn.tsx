@@ -132,12 +132,12 @@ export default function Learn() {
           <Ionicons name={dirIcon('chevron-forward')} size={18} color={colors.white} />
         </Pressable>
         {/* Car mode: the same mistakes, by voice alone. Nothing starts here; its own screen has the Start button. */}
-        <Pressable onPress={() => { tap(); router.push('/car'); }} accessibilityRole="button" accessibilityLabel={`${t('Car mode')}. ${t('Practise by voice while you drive')}`} style={({ pressed }) => [styles.own, styles.car, { transform: [{ scale: pressed ? 0.985 : 1 }] }]}>
+        <Pressable onPress={() => { tap(); router.push('/car'); }} accessibilityRole="button" accessibilityLabel={`${t('Drive Mode')}. ${t('Your speaking coach while you drive')}`} style={({ pressed }) => [styles.own, styles.car, { transform: [{ scale: pressed ? 0.985 : 1 }] }]}>
           <View style={[styles.ownLight, { backgroundColor: '#1F6B5C' }]} />
           <View style={styles.ownIcon}><Ionicons name="car-sport" size={22} color={colors.white} /></View>
           <View style={{ flex: 1, minWidth: 0 }}>
-            <T w="bold" size={16} color={colors.white}>{t('Car mode')}</T>
-            <T size={12} color="#DDF3EC">{t('Practise by voice while you drive')}</T>
+            <T w="bold" size={16} color={colors.white}>{t('Drive Mode')}</T>
+            <T size={12} color="#DDF3EC">{t('Your speaking coach while you drive')}</T>
           </View>
           <Ionicons name={dirIcon('chevron-forward')} size={18} color={colors.white} />
         </Pressable>
