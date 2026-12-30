@@ -1404,7 +1404,7 @@ export const FR: Record<string, string> = {
   "Lango is listening": "Lango écoute",
   "Lango hears your side": "Lango entend votre côté de l'appel",
   "Your everyday conversations are where improvement begins.": "Vos conversations de tous les jours sont le point de départ du progrès.",
-  "Turn on your Live Coach once. It listens to your meetings, your calls and your everyday conversations, and Lango turns them into your weekly report.": "Activez votre Coach en direct une seule fois. Il écoute vos réunions, vos appels et vos conversations de tous les jours, et Lango en fait votre rapport hebdomadaire.",
+  "Turn on your Live Coach once. It listens to your meetings, your video calls and your everyday conversations, and Lango turns them into your weekly report.": "Activez votre Coach en direct une seule fois. Il écoute vos réunions, vos appels vidéo et vos conversations de tous les jours, et Lango en fait votre rapport hebdomadaire.",
   "Your starting level: {level} (a first impression, not an exam)": "Votre niveau de départ : {level} (une première impression, pas un examen)",
   "Your answers became your first session": "Vos réponses sont devenues votre première session",
   "Your next conversation is your next step up.": "Ta prochaine conversation est ton prochain pas en avant.",
@@ -1965,4 +1965,13 @@ export const FR: Record<string, string> = {
   "{n} cards": "{n} cartes",
   "All": "Tout",
   "Flip the card to see the right way.": "Retournez la carte pour voir la bonne version.",
+  // Welcome page points.
+  "Your conversations become lessons": "Tes conversations deviennent des leçons",
+  "Turn on the Live Coach and Lango listens to your meetings, video calls and everyday talk while it is on.": "Active le Coach en direct et Lango écoute tes réunions, tes appels vidéo et tes conversations de tous les jours tant qu'il est activé.",
+  "Or record when you like": "Ou enregistre quand tu veux",
+  "Tap the mic, talk about anything, and see what to improve, a better way to say it, and why.": "Touche le micro, parle de ce que tu veux, et vois ce que tu peux améliorer, une meilleure façon de le dire, et pourquoi.",
+  "Your mistakes become cards": "Tes erreurs deviennent des cartes",
+  "See what you said, flip the card for the right way, and practise until it sticks.": "Vois ce que tu as dit, retourne la carte pour voir la bonne façon, et entraîne-toi jusqu'à ce que ça rentre.",
+  "See how far you have come": "Vois le chemin parcouru",
+  "A weekly report and your before and after, counted from what you really said.": "Un bilan chaque semaine et ton avant-après, calculés à partir de ce que tu as vraiment dit.",
 };
