@@ -1,14 +1,16 @@
 // Turning the Live Coach on or off. Always from a tap. Turning it on asks for the AI agreement (what is
 // heard goes to the AI to be written down and coached) and for the microphone, in that order.
-import { useCallback, useRef } from 'react';
+import { useCallback } from 'react';
 import { requestRecordingPermissionsAsync } from 'expo-audio';
 import { ensureAiConsent } from './consent';
 import { setLive } from './liveCoach';
 import { useStore } from './store';
 
+// One turning-on at a time, whichever switch asked (the Live Coach card or the meeting card).
+const busy = { current: false };
+
 export function useLiveSwitch() {
   const { profile, patchProfile } = useStore();
-  const busy = useRef(false);
   return useCallback(async (on: boolean): Promise<boolean> => {
     if (!on) { setLive({ on: false }); return true; }
     if (busy.current) return false;

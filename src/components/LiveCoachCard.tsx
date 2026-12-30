@@ -6,7 +6,7 @@ import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { T, tap } from './ui';
 import { useLiveCoach } from '@/lib/liveCoach';
-import { closeFloat, setMeeting, useMeeting } from '@/lib/liveFloat';
+import { setMeeting, useMeeting } from '@/lib/liveMeeting';
 import { useLiveSwitch } from '@/lib/useLiveSwitch';
 import { colors, radius } from '@/lib/theme';
 import { useT } from '@/lib/useT';
@@ -20,8 +20,8 @@ export const LIVE_WHERE = Platform.OS === 'web' ? 'Keep this page open while it 
 /** The picture of a switch. The row around it is what is tapped, so the target is a whole row, not a small knob. */
 export function SwitchMark({ on }: { on: boolean }) {
   return (
-    <View style={[styles.track, on && { backgroundColor: colors.brand }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      <View style={[styles.knob, on ? { end: 3 } : { start: 3 }]} />
+    <View style={[styles.track, on && { backgroundColor: colors.brand, justifyContent: 'flex-end' }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <View style={styles.knob} />
     </View>
   );
 }
@@ -38,7 +38,7 @@ export function LiveCoachCard() {
     if (on) { tap(); turn(false); return; }
     tap('medium');
     // From the meeting to everyday listening: it goes on listening, without its small window.
-    if (meeting) { setMeeting(false); closeFloat(); return; }
+    if (meeting) { setMeeting(false); return; }
     turn(true);
   };
   return (
@@ -47,7 +47,7 @@ export function LiveCoachCard() {
         <View style={styles.icon}><Ionicons name={on && !live.listening ? 'pause' : 'radio'} size={22} color={colors.brand} /></View>
         <View style={{ flex: 1, minWidth: 0 }}>
           <T w="bold" size={17} style={{ lineHeight: 22 }}>{t('Live Coach')}</T>
-          <T w={on ? 'semibold' : 'regular'} size={12} color={on ? colors.brandDark : colors.inkSoft}>{t(on ? 'Turned on' : 'Turned off')}</T>
+          <T w={on ? 'semibold' : 'regular'} size={12} color={on || meeting ? colors.brandDark : colors.inkSoft}>{t(on ? 'Turned on' : meeting ? 'On for your meeting' : 'Turned off')}</T>
         </View>
         <SwitchMark on={on} />
       </Pressable>
@@ -77,8 +77,9 @@ const styles = StyleSheet.create({
   card: { backgroundColor: colors.card, borderRadius: radius.lg, padding: 16 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 },
   icon: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' },
-  track: { width: 52, height: 32, borderRadius: 16, backgroundColor: '#D5D8E2', justifyContent: 'center' },
-  knob: { position: 'absolute', width: 26, height: 26, borderRadius: 13, backgroundColor: colors.white, boxShadow: '0 1px 3px rgba(0,0,0,0.25)' },
+  // A row, so the knob follows the page's direction: in Arabic "on" is on the left.
+  track: { width: 52, height: 32, borderRadius: 16, backgroundColor: '#D5D8E2', flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-start', paddingHorizontal: 3 },
+  knob: { width: 26, height: 26, borderRadius: 13, backgroundColor: colors.white, boxShadow: '0 1px 3px rgba(0,0,0,0.25)' },
   live: { marginTop: 12, flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: colors.brandSoft, borderRadius: 12, paddingVertical: 9, paddingHorizontal: 12 },
   dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.brand },
 });

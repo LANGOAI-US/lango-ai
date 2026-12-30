@@ -5,41 +5,20 @@
 //    (if the coach stopped because the microphone was lost, it stays to say so, with a Close button).
 //  - It listens to nothing itself: the engine in Lango's tab does (LiveCoachAgent). Closing that tab ends both.
 //  - Laptop browsers that can do this (Chrome and Edge: Document Picture-in-Picture). Everywhere else
-//    `canFloat()` is false and the app does not offer it.
+//    `canFloat()` (liveMeeting) is false, the app does not offer it and this file is never fetched.
 //  - Plain page elements, no React and no timer: it redraws only when the coach's state changes.
 import { useSyncExternalStore } from 'react';
-import { Platform } from 'react-native';
 import { getLive, onLive, setLive } from './liveCoach';
+import { inMeeting, onMeeting, pip } from './liveMeeting';
 import { colors } from './theme';
 
 /** The words the window shows, already in the app language. */
 /** lost, mic: what went wrong, said here too, because in a meeting this window is all the person looks at. */
-export type FloatWords = { name: string; listening: string; paused: string; tip: string; one: string; many: (n: number) => string; off: string; tell: string; told: string; notice: () => string; lost: string; mic: string; close: string; lang: string; rtl: boolean };
-
-type Pip = { requestWindow: (o: { width: number; height: number }) => Promise<Window>; window: Window | null };
-const pip = (): Pip | null => (Platform.OS === 'web' && typeof window !== 'undefined' ? (window as unknown as { documentPictureInPicture?: Pip }).documentPictureInPicture ?? null : null);
-
-export const canFloat = () => !!pip();
-
-const never = () => () => {};
-/** The same for components. False in a page prepared ahead of the browser, so both draw the same first. */
-export const useCanFloat = () => useSyncExternalStore(never, canFloat, () => false);
+export type FloatWords = { name: string; listening: string; paused: string; tip: string; one: string; many: (n: number) => string; off: string; tell: string; told: string; untold: string; notice: () => string; lost: string; mic: string; close: string; lang: string; rtl: boolean };
 
 const listeners = new Set<() => void>();
 const tell = () => listeners.forEach((f) => f());
 const subscribe = (f: () => void) => { listeners.add(f); return () => { listeners.delete(f); }; };
-
-// Meeting mode: the Live Coach was turned on from the meeting card. It ends when the coach is turned off, from anywhere.
-let meeting = false;
-let watching = false;
-const inMeeting = () => meeting;
-export const useMeeting = () => useSyncExternalStore(subscribe, inMeeting, () => false);
-export function setMeeting(on: boolean) {
-  if (!watching) { watching = true; onLive(() => { if (!getLive().on && meeting) { meeting = false; tell(); } }); }
-  if (meeting === on) return;
-  meeting = on;
-  tell();
-}
 
 let win: Window | null = null;
 let opening: Promise<boolean> | null = null;
@@ -95,7 +74,9 @@ async function open(words: FloatWords): Promise<boolean> {
   const say = el('button', btn('rgba(255,255,255,.16)'), buttons);
   say.textContent = words.tell;
   say.addEventListener('click', () => {
-    w.navigator.clipboard?.writeText(words.notice()).then(() => { say.textContent = words.told; }, () => {});
+    const failed = () => { sub.textContent = words.untold; };
+    if (!w.navigator.clipboard) failed();
+    else w.navigator.clipboard.writeText(words.notice()).then(() => { say.textContent = words.told; }, failed);
   });
   const off = el('button', btn(colors.brand), buttons);
   off.addEventListener('click', () => { if (getLive().on) setLive({ on: false }); else closeFloat(); });
@@ -111,13 +92,17 @@ async function open(words: FloatWords): Promise<boolean> {
       say.style.display = 'none';
       return;
     }
-    if (!live.on) { closeFloat(); return; }
+    // Off, or no longer for a meeting (the everyday Live Coach took over): this window has nothing to say.
+    if (!live.on || !inMeeting()) { closeFloat(); return; }
+    say.style.display = '';
     dot.style.background = live.listening ? colors.brand : 'rgba(255,255,255,.4)';
     title.textContent = live.listening ? words.listening : words.paused;
     sub.textContent = live.note === 'lost' ? words.lost : live.saved > 1 ? words.many(live.saved) : live.saved === 1 ? words.one : words.tip;
     off.textContent = words.off;
   };
-  stop = onLive(draw);
+  const offLive = onLive(draw);
+  const offMeeting = onMeeting(draw);
+  stop = () => { offLive(); offMeeting(); };
   // The person closed the small window: the coach stays on, and Lango's own bar is still its sign.
   w.addEventListener('pagehide', () => { if (win === w) gone(); });
   draw();

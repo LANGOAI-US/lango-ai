@@ -73,7 +73,7 @@ const float = async (p) => {
     await ctx.grantPermissions(['microphone', 'clipboard-read', 'clipboard-write']);
     check('this Chromium has the on-top window', await p.evaluate(() => 'documentPictureInPicture' in window));
     let t = await p.evaluate(() => document.body.innerText);
-    check('both cards are there, each with its own words', t.includes('It listens while you talk, then shows your mistakes.') && t.includes('Lango in your meeting') && t.includes('Turn it on before your Zoom or Meet.') && t.includes('Leave this tab open behind your meeting.') && (await p.getByRole('switch').count()) === 2, t.slice(0, 400));
+    check('both cards are there, each with its own words', t.includes('It listens while you talk, then shows your mistakes.') && t.includes('Lango in your meeting') && t.includes('Turn it on before your meeting.') && t.includes('Wear headphones so it hears only you.') && t.includes('Leave this tab open behind your meeting.') && (await p.getByRole('switch').count()) === 2, t.slice(0, 400));
     await p.waitForTimeout(1500);
     check('before the tap: no microphone, no AI call, no small window', (await p.evaluate(() => window.__mics)) === 0 && p.api.length === 0 && !(await float(p)), { api: p.api });
     await sw(p, 1).click();
@@ -83,14 +83,14 @@ const float = async (p) => {
     check('the small window opens with the same tap', !!f, f);
     check('it says the coach is listening, with the notice and the way to turn it off', !!f && f.text.includes('Live Coach is listening') && f.text.includes('Turn off') && f.text.includes('Tell the meeting') && f.text.includes('Wear headphones'), f);
     check('nothing is cut off in it', !!f && f.w === 340 && f.over <= 0 && f.tall <= 0 && f.top >= 0, f);
-    check('only the meeting switch is on', (await checked(p, 1)) && !(await checked(p, 0)));
+    check('only the meeting switch is on, and the Live Coach card says why it is off', (await checked(p, 1)) && !(await checked(p, 0)) && (await p.evaluate(() => document.body.innerText)).includes('On for your meeting'));
     if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); const s = small(ctx); if (s) await s.screenshot({ path: path.join(SHOTS, 'window-en.png') }).catch(() => {}); }
 
     // The notice for the people in the meeting.
     await p.getByRole('button', { name: 'Tell the meeting' }).click();
     check('"Tell the meeting" says it was copied', await until(p, /Copied\. Paste it in the meeting chat\./));
     const clip = await p.evaluate(() => navigator.clipboard.readText()).catch((e) => String(e));
-    check('the notice is on the clipboard, in the language being learned, and says what is true', /Lango AI/.test(clip) && /microphone/.test(clip) && /deleted/.test(clip), clip);
+    check('the notice is on the clipboard, in the language being learned, and says what is true', /Lango AI/.test(clip) && /microphone/.test(clip) && /AI service/.test(clip) && /deleted from my device/.test(clip), clip);
 
     // The person closes the small window: the coach stays on and says so in Lango.
     await p.evaluate(() => window.documentPictureInPicture.window.close());

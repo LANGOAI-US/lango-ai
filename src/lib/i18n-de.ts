@@ -1973,8 +1973,6 @@ export const DE: Record<string, string> = {
   "Copied. Paste it in the meeting chat.": "Kopiert. Füge es im Meeting-Chat ein.",
   "It could not be copied. Tell the people in your meeting yourself.": "Kopieren fehlgeschlagen. Sag es den Leuten in deinem Meeting selbst.",
   "Copies a short notice that Lango is listening, for the meeting chat.": "Kopiert einen kurzen Hinweis, dass Lango zuhört, für den Meeting-Chat.",
-  "Turn it on before your Zoom or Meet.": "Schalte ihn vor deinem Zoom oder Meet ein.",
-  "Live Coach stays on top of the call and listens to you.": "Der Live-Coach bleibt über dem Anruf und hört dir zu.",
   "After the meeting, see how you performed.": "Sieh nach dem Meeting, wie du abgeschnitten hast.",
   "Listening, on top of your meeting": "Hört zu, über deinem Meeting",
   "Listening. Its small window is closed.": "Hört zu. Sein kleines Fenster ist geschlossen.",
@@ -1983,4 +1981,7 @@ export const DE: Record<string, string> = {
   "Off": "Aus",
   "On": "An",
   "It listens while you talk, then shows your mistakes.": "Er hört zu, während du sprichst, und zeigt dir dann deine Fehler.",
+  "Turn it on before your meeting.": "Schalte ihn vor deinem Meeting ein.",
+  "Its small window can stay on top of the call while it listens.": "Sein kleines Fenster kann über dem Anruf bleiben, während er zuhört.",
+  "On for your meeting": "Für dein Meeting eingeschaltet",
 };

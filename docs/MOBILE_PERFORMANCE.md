@@ -614,3 +614,35 @@ One run of `node scripts/perf/measure.cjs <dir> 3`: start bundle 663,819 bytes g
 198 ms, 10 s of recording 472 ms of script with 0 long tasks, stop to results 1,037 ms, memory 14.9 MB, 0 page errors.
 On 320 x 568 with six kinds of mistakes and a filler word the start button is on the first screen (tested with a
 seeded account, AI mocked). Not measured: a real phone, Safari with its toolbars, a screen reader.
+
+## Two switches on Home: Live Coach, and Lango in your meeting (30 December 2026)
+
+The owner's decision: the Live Coach is for everyday talking (the app stays open and listens), and the meeting
+is its own feature for when there is a meeting. Home now has two cards, each with an on and off switch:
+
+- **Live Coach** (`LiveCoachCard`), on every device, in the top of Home. Its words say nothing about meetings.
+- **Lango in your meeting** (`MeetingCard` is a gate, `MeetingCardInner` the card), under it, only on a laptop
+  browser that can keep a window on top (`canFloat` in `src/lib/liveMeeting.ts`: Document Picture-in-Picture and
+  a mouse). Turning it on turns the same engine on in meeting mode and opens the small window. "Tell the
+  meeting" copies a short notice in the language being learned (`src/lib/liveNotice.ts`); the person pastes it
+  in the meeting's chat. A web page cannot write in Zoom or Meet itself.
+- Only one of the two is on at a time. Switching from one to the other does not close the microphone.
+- On a phone the meeting card, the small window's code and the notices are not fetched at all.
+
+Measured by the guardian before the last fixes (headless Chromium, AI mocked, 3 runs, this branch only, master
+not rebuilt): start bundle 668,420 bytes gzip (budget 680,000), cold load 3,247 ms (3,800), idle script 13 ms
+(20), tab switch 189 ms (350), Practice opens 160 ms (400), learning records 206 ms (450), 10 s of recording
+443 ms script (650), stop to results 1,020 ms (1,400), heap 14.9 MB (30). After the fixes moved the meeting
+card out of the start bundle, the entry file alone is 662,457 bytes gzip (`gzip -c`); `measure.cjs` was not run
+again after that. `meeting.cjs` 25 of 25 (mocked AI, fake microphone), `layout.cjs` 375 of 375 and `learning.cjs` 127 of 127 on the final build.
+
+What the guardian asked for and what was done: the switch knob now follows the page direction in Arabic; the
+meeting card and the window code are lazy; the card says the window "can stay" on top, and shows the headphones
+line before it is turned on; the notice says the sound goes to an AI service and is deleted "from my device"
+(nothing is claimed about a server); one error line instead of two; one turning-on at a time across both
+switches. Not changed: the Arabic "شوف" (the neighbouring Home strings already use it).
+
+Still not tested: a real Zoom, Meet or Teams call; real Chrome or Edge on macOS or Windows; whether the window
+stays over a meeting app outside the browser; how long a hidden laptop tab keeps recording over a full meeting;
+a real phone. On phones nothing changed in how long the Live Coach listens: a phone browser stops the
+microphone of a hidden or locked page, so the card still says "Keep this page open while it listens."
