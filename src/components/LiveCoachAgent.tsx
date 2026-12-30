@@ -142,8 +142,10 @@ export function LiveCoachAgent() {
     const r = rec.current;
     const sec = (Date.now() - r.startedAt) / 1000;
     r.active = false;
-    // The free plan has a number of minutes a day: what was listened to is counted when a part ends.
-    noteLiveListened(sec);
+    // The free plan has a number of minutes a day: what was listened to is counted when a part ends. Only time the
+    // microphone was really open counts: a part whose microphone was taken away (a hidden phone browser, a
+    // sleeping laptop) is not charged, and no part is charged for longer than a part can be.
+    if (recorder.isRecording) noteLiveListened(Math.min(sec, partSec() + 5));
     // A recorder whose microphone already ended by itself may never answer stop(): do not wait for it.
     let stopped = false;
     if (recorder.isRecording) { try { await within(recorder.stop(), 3000); stopped = true; } catch {} }
@@ -209,10 +211,12 @@ export function LiveCoachAgent() {
         const st = recorder.getStatus();
         if (st.metering != null) { r.metered = true; const lv = levelOf(st.metering); if (lv > r.peak) r.peak = lv; }
       } catch {}
+      // The microphone was taken away: start a new part. Checked first, so time away is never read as listening.
+      if (!recorder.isRecording) { sync(true); return; }
       const sec = (Date.now() - r.startedAt) / 1000;
       // Today's free minutes are used up: say so and turn off. What was heard is still coached.
       if (liveLeftSec() <= sec) { setLive({ on: false, note: 'limit' }); return; }
-      if (sec >= partSec() || !recorder.isRecording) sync(true);
+      if (sec >= partSec()) sync(true);
     }, 1000);
     return () => clearInterval(id);
   }, [want, recorder, sync]);

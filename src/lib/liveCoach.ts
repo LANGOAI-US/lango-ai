@@ -43,3 +43,6 @@ export function useMicHold(active: boolean) {
     return () => { holds -= 1; if (holds <= 0) { holds = 0; setLive({ busy: false }); } };
   }, [active]);
 }
+
+/** Said when today's free minutes are used up: above every page (LiveCoachBar) and on the Lango Pro page. */
+export const LIVE_LIMIT = 'You have used your {l} free minutes of Live Coach for today. It is back tomorrow, or with no daily limit with Pro.';

@@ -54,6 +54,12 @@ changed for them in Stripe.
 - The limits are checked on the device, not on the server. Someone who clears the site's data gets the free
   days again, and the AI endpoints do not ask for a subscription. A counter per account on the server is the
   next step before real money depends on it.
+- Live Coach minutes are counted when a part ends (about every 2 minutes), only for time the microphone was
+  really open. A page closed in the middle of a part is not counted, and that part is not coached either. With
+  two tabs open each keeps its own count until the next reload.
+- A retry of an old recording has the 5-minute length on the free plan but is not one of the 5 recordings a day.
+- The Pro page has a sentence for meetings (`/pro?from=meeting`) that nothing opens yet: the meetings feature is
+  in another pull request.
 - Payment is on the website only. The phone store apps would need Apple's and Google's purchase systems, so
   there the paywall stays off.
 - Nothing here was run against the real Stripe. `tests/plan.test.ts` and `scripts/e2e/pro.cjs` use a fake.

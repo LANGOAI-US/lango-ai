@@ -15,7 +15,7 @@ export function useLiveSwitch() {
   return useCallback(async (on: boolean): Promise<boolean> => {
     if (!on) { setLive({ on: false }); return true; }
     if (busy.current) return false;
-    // Part of Lango Pro once the free days are over: the tap opens the Pro page and nothing is turned on.
+    // Today's free minutes are used up (free plan): the tap opens the Pro page and nothing is turned on.
     if (!mayUse('live')) { router.push({ pathname: '/pro', params: { from: 'live' } }); return false; }
     busy.current = true;
     try {
