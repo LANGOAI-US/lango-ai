@@ -60,6 +60,8 @@ type Lines = {
   open: Record<TalkMode, string>;
   /** Said before the first line: nothing has to be touched, and how to stop. */
   hello: (name: string) => string;
+  /** The opening of a preparation when the learner wrote notes before driving: it does not ask what they wrote. */
+  openNotes: string;
   /** Nothing was heard after the coach spoke: the coach asks once more. */
   unheard: string;
   endQuiet: string;
@@ -79,6 +81,7 @@ const hi = (word: string, name: string) => (name ? `${word} ${name}. ` : '');
 export const DRIVE_LINES: Record<DriveLang, Lines> = {
   en: {
     hello: (n) => `${hi('Hi', n)}Drive mode is on. Keep your eyes on the road, you only talk. Say end the session when you want to stop.`,
+    openNotes: 'I have the notes you wrote for this. Tell me when you are ready, and we begin.',
     menu: () => 'What would you like to do? We can just talk, work on your mistakes, or get you ready for a meeting, a presentation or an interview.',
     menuDefault: "Let's just talk then. How is your day going so far?",
     open: {
@@ -103,6 +106,7 @@ export const DRIVE_LINES: Record<DriveLang, Lines> = {
   },
   ar: {
     hello: (n) => `${hi('مرحباً', n)}وضع القيادة يعمل. أبقِ عينيك على الطريق، أنت تتكلم فقط. قل أنهِ الجلسة عندما تريد التوقف.`,
+    openNotes: 'معي الملاحظات التي كتبتها. قل لي متى تكون جاهزاً لنبدأ.',
     menu: () => 'ماذا تريد أن نفعل؟ يمكن أن نتحدث فقط، أو نعمل على أخطائك، أو نجهزك لاجتماع أو عرض أو مقابلة.',
     menuDefault: 'لنتحدث إذن. كيف يومك حتى الآن؟',
     open: {
@@ -127,6 +131,7 @@ export const DRIVE_LINES: Record<DriveLang, Lines> = {
   },
   fr: {
     hello: (n) => `${hi('Bonjour', n)}Le mode conduite est lancé. Garde les yeux sur la route, tu ne fais que parler. Dis termine la séance quand tu veux arrêter.`,
+    openNotes: "J'ai les notes que tu as écrites. Dis-moi quand tu es prêt, et on commence.",
     menu: () => "Qu'est-ce que tu veux faire ? On peut simplement parler, travailler tes erreurs, ou te préparer à une réunion, une présentation ou un entretien.",
     menuDefault: 'Alors parlons simplement. Comment se passe ta journée ?',
     open: {
@@ -151,6 +156,7 @@ export const DRIVE_LINES: Record<DriveLang, Lines> = {
   },
   es: {
     hello: (n) => `${hi('Hola', n)}El modo conducción está activo. Mantén la vista en la carretera, tú solo hablas. Di termina la sesión cuando quieras parar.`,
+    openNotes: 'Tengo las notas que escribiste. Dime cuando estés listo y empezamos.',
     menu: () => '¿Qué quieres hacer? Podemos simplemente hablar, trabajar tus errores, o prepararte para una reunión, una presentación o una entrevista.',
     menuDefault: 'Entonces hablemos. ¿Cómo va tu día?',
     open: {
@@ -175,6 +181,7 @@ export const DRIVE_LINES: Record<DriveLang, Lines> = {
   },
   de: {
     hello: (n) => `${hi('Hallo', n)}Der Fahrmodus läuft. Lass die Augen auf der Straße, du sprichst nur. Sag Sitzung beenden, wenn du aufhören willst.`,
+    openNotes: 'Ich habe deine Notizen dazu. Sag mir, wenn du bereit bist, dann fangen wir an.',
     menu: () => 'Was möchtest du machen? Wir können einfach reden, an deinen Fehlern arbeiten, oder dich auf ein Meeting, eine Präsentation oder ein Vorstellungsgespräch vorbereiten.',
     menuDefault: 'Dann reden wir einfach. Wie läuft dein Tag bisher?',
     open: {

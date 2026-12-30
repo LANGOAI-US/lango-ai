@@ -66,6 +66,7 @@ export function createDriveTalk(base: DriveBase, level: Level, opts: { mode: Dri
   function open(name: string): string {
     if (mode === 'menu') return coachSays(L.menu(name));
     if (mode === 'cards') return '';
+    if (opts.notes && PREP_MODES.includes(mode)) return coachSays(L.openNotes);
     return coachSays(L.open[mode]);
   }
 

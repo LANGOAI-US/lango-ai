@@ -504,6 +504,13 @@ test('Drive Mode: one turn keeps only what can be trusted from the model, and th
     try { await handler(req({ mode: 'drive', target: 'en', lang: 'ar', coach: 'Maya', name: 'Sam', level: 'B1', focus, fix: 'after', ease: 0, setup: [], ...body }), r); } finally { release(); }
     return { status: r.statusCode, body: JSON.parse(r.body) };
   };
+  // A model that forgets to close "correction" leaves its reply inside it: the turn is still read.
+  answer = { intent: 'none', mode: null, correction: { said: 'he is engineer', better: 'he is an engineer', issue: 'Article', why: 'Jobs need an.', weight: 'repeat', used: [], missed: [], done: false, reply: 'We say he is an engineer. Can you say it again?' } };
+  const nested = await ask({ drive: 'daily', history: [{ role: 'me', text: 'I think he is engineer' }] });
+  assert.equal(nested.status, 200);
+  assert.equal(nested.body.reply, 'We say he is an engineer. Can you say it again?');
+  assert.equal(nested.body.weight, 'repeat');
+  assert.equal(nested.body.correction.better, 'he is an engineer');
   try {
     // A correction on words really said, with made-up extras from the model.
     answer = { intent: 'fly', mode: 'cards', reply: "Almost. Say: I didn't go to the gym. Can you say it again?", correction: { said: "I didn't went", better: "I didn't go", issue: 'Past tense', why: 'Base form after did not.' }, weight: 'repeat', pronunciation: { word: 'gym', tip: 'Say jim.' }, used: [2, 9, 'x'], missed: [1, 2], done: false };
