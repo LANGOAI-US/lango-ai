@@ -30,6 +30,7 @@ import { useStore } from '@/lib/store';
 import { usePracticeLanguage } from '@/lib/usePractice';
 import { priority, statusOf } from '@/lib/skills';
 import { scoreOf } from '@/lib/score';
+import { PointsPill } from './LevelChip';
 import { categoryName, skillTitle } from '@/lib/skillText';
 import { colors, radius, shadow } from '@/lib/theme';
 import { dirIcon, isRTL } from '@/lib/i18n';
@@ -156,7 +157,7 @@ export default function MistakesHub() {
   const cardMic = useCallback((on: boolean) => setMicOn(on), []);
   // The mirror talks along with the card: what it says follows where the learner is on it.
   const [stage, setStage] = useState<CardStage>('said');
-  const { celebrate, shake, overlay } = useCelebration(score.points);
+  const { celebrate, shake, overlay } = useCelebration(score);
   const scroller = useRef<React.ElementRef<typeof ScrollView>>(null);
   useEffect(() => () => { stopClip(); stopSpeaking(); }, []);
   // Another card of the week, in place. Never while the mic is on.
@@ -223,10 +224,7 @@ export default function MistakesHub() {
               </Pressable>
               <T w="extrabold" size={narrow ? 18 : 22} color={colors.white} style={{ flex: 1, lineHeight: narrow ? 24 : 29 }} accessibilityRole="header">{t('Practice your mistakes')}</T>
             </View>
-            <View style={styles.points}>
-              <Ionicons name="trophy" size={15} color={colors.white} />
-              <T w="semibold" size={13} color={colors.white}>{t(score.league)} · {t('{n} points', { n: score.points })}</T>
-            </View>
+            <PointsPill score={score} target={target} tone="onColor" full style={styles.points} />
           </View>
         </View>
 
@@ -396,7 +394,7 @@ const styles = StyleSheet.create({
   head: { paddingHorizontal: 20, paddingBottom: 16, borderBottomLeftRadius: 28, borderBottomRightRadius: 28 },
   top: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   back: { width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.18)', alignItems: 'center', justifyContent: 'center' },
-  points: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', marginTop: 10, backgroundColor: 'rgba(255,255,255,0.2)', borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 6 },
+  points: { alignSelf: 'flex-start', marginTop: 10 },
   card: { backgroundColor: colors.card, borderRadius: radius.lg, padding: 14, ...shadow },
   hero: { padding: 16, borderWidth: 2, borderColor: colors.brandSoft },
   tag: { backgroundColor: colors.grammarSoft, borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 4 },

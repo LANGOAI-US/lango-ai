@@ -4,8 +4,8 @@
 // them the learner's own recurring mistakes, turned into exercises.
 // Everything shown comes from saved sessions and saved answers. Nothing is loaded from the network
 // here, and no recording is opened until its play button is tapped.
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
-import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { Pressable, ScrollView, type ScrollViewInstance, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useFocusEffect, usePathname, useRouter } from 'expo-router';
 import { Button, Collapse, Screen, SectionTitle, T, tap } from '@/components/ui';
@@ -16,9 +16,8 @@ import { SectionGuideButton } from '@/components/SectionGuide';
 import { useStore } from '@/lib/store';
 import { usePracticeLanguage } from '@/lib/usePractice';
 import { board, statusOf, whyNext } from '@/lib/skills';
-import { LevelChip } from '@/components/LevelChip';
-import { LevelSheet, LevelUp } from '@/components/LevelSheet';
-import { closeLevelUp, levelNews, look, onLevelNews } from '@/lib/levelNews';
+import { PointsPill } from '@/components/LevelChip';
+import { closeLevelUp, levelNews, look, onLevelNews, pendingRise } from '@/lib/levelNews';
 import { POINTS_RIGHT, scoreOf, type League } from '@/lib/score';
 import { useLiveCoach } from '@/lib/liveCoach';
 import { skillTitle } from '@/lib/skillText';
@@ -28,6 +27,9 @@ import { useT } from '@/lib/useT';
 import type { Skill } from '@/lib/types';
 
 /** Follows the address so that Practice itself does not draw again on every page change in the app. */
+// Shown once per new level: its code is fetched when that happens.
+const LevelUp = lazy(() => import('@/components/LevelSheet').then((m) => ({ default: m.LevelUp })));
+
 function LevelWatch({ target, points, league }: { target: string; points: number; league: League }) {
   const here = usePathname() === '/learn';
   useEffect(() => { if (here) look(target, points, league); }, [here, target, points, league]);
@@ -41,15 +43,23 @@ export default function Learn() {
   const { t } = useT();
   // "Now" moves on each time the tab is opened, so reviews that became due show up.
   const [now, setNow] = useState(() => Date.now());
-  useFocusEffect(useCallback(() => { setNow(Date.now()); }, []));
+  // Coming back with more points than when the page was left: the top is brought into sight, so the learner sees
+  // them arrive on the medal. Any other return keeps the place they had scrolled to.
+  const scroller = useRef<ScrollViewInstance>(null);
+  const points = useRef({ now: 0, left: 0 });
+  useFocusEffect(useCallback(() => {
+    setNow(Date.now());
+    if (points.current.now > points.current.left) scroller.current?.scrollTo({ y: 0, animated: false });
+    return () => { points.current.left = points.current.now; };
+  }, []));
   const b = useMemo(() => board(learning, target, now), [learning, target, now]);
   const score = useMemo(() => scoreOf(learning, statusOf, target), [learning, target]);
+  useEffect(() => { points.current.now = score.points; }, [score.points]);
 
   // Points earned since the page was last seen and the level just reached (levelNews), and whether the levels are
   // open. The score is reported only while Practice itself is the page on screen: the tab stays mounted under a
   // practice screen, and what was earned there is celebrated when the learner is back here to see it.
   const news = useSyncExternalStore(onLevelNews, levelNews, levelNews);
-  const [levels, setLevels] = useState(false);
   // The level-up screen covers the whole phone, so it waits while the Live Coach is on: its sign stays in sight.
   const live = useLiveCoach();
   const narrow = useWindowDimensions().width < 360;
@@ -67,10 +77,10 @@ export default function Learn() {
   return (
     <Screen>
       <LevelWatch target={target} points={score.points} league={score.league} />
-      <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
+      <ScrollView ref={scroller} contentContainerStyle={{ padding: 20, paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, zIndex: 2 }}>
           <T w="bold" size={narrow ? 22 : 27} style={{ flex: 1, minWidth: 0, lineHeight: 34 }} accessibilityRole="header">{t('Practice')}</T>
-          <LevelChip score={score} gained={news.gained} burst={news.burst} onPress={() => setLevels(true)} />
+          <PointsPill score={score} target={target} hold={(Boolean(news.up) || pendingRise(target, score.league)) && !live.on} />
           <SectionGuideButton section="practice" />
         </View>
         {/* The nearest goal, always in sight. */}
@@ -205,8 +215,7 @@ export default function Learn() {
         {/* The live coach lives here now: a conversation is practice too. */}
         <MoreRow icon="chatbubbles" color={colors.brand} title={t('Talk with the live coach')} sub={t('Have a spoken conversation and get corrected as you go.')} onPress={() => router.navigate({ pathname: '/talk', params: { scene: '' } })} />
       </ScrollView>
-      {levels ? <LevelSheet score={score} onClose={() => setLevels(false)} /> : null}
-      {news.up && !live.on ? <LevelUp league={news.up} onClose={closeLevelUp} onHear={() => { closeLevelUp(); router.push('/records'); }} /> : null}
+      {news.up && !live.on ? <Suspense fallback={null}><LevelUp league={news.up} onClose={closeLevelUp} onHear={() => { closeLevelUp(); router.push('/records'); }} /></Suspense> : null}
     </Screen>
   );
 }

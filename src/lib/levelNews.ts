@@ -16,6 +16,10 @@ export const LEVEL_ORDER: League[] = ['Bronze', 'Silver', 'Gold', 'Platinum', 'D
 const rank = (l: League) => LEVEL_ORDER.indexOf(l);
 let seen: { target: string; points: number; league: League } | null = null;
 let news: LevelNews = { gained: 0, burst: 0, up: null };
+// Goes up each time the saved data is replaced or erased: a points pill that sees a new number then only
+// remembers the score, because points that arrived that way were not just earned on this phone.
+let epoch = 0;
+export const newsEpoch = () => epoch;
 const listeners = new Set<() => void>();
 const set = (n: LevelNews) => { news = n; listeners.forEach((f) => f()); };
 
@@ -35,12 +39,15 @@ export function look(target: string, points: number, league: League) {
   if (more || higher) set({ gained: more ? points - was.points : news.gained, burst: more ? news.burst + 1 : news.burst, up: higher ? league : news.up });
 }
 
+/** True while a higher level has been reached that Practice has not looked at yet: the screen for it is about to open. */
+export const pendingRise = (target: string, league: League) => Boolean(seen && seen.target === target && rank(league) > rank(seen.league));
+
 /** The level-up screen was closed. */
 export function closeLevelUp() {
   if (news.up) set({ ...news, up: null });
 }
 
-/** The "+N points" note has been shown: it does not show again for the same gain. */
+/** Clears the gain. The points pill now keeps its own gain (PointsPill); this stays for the level-up flow and its tests. */
 export function shownGain() {
   if (news.gained) set({ ...news, gained: 0 });
 }
@@ -49,6 +56,7 @@ export function shownGain() {
  *  only remembers the score. Points that arrived that way were not just earned here, so nothing is celebrated. */
 export function forgetLevelNews() {
   seen = null;
+  epoch++;
   if (news.gained || news.up) set({ gained: 0, burst: news.burst, up: null });
 }
 
