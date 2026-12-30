@@ -2232,6 +2232,6 @@ export const AR: Record<string, string> = {
   "Only my biggest mistakes": "أكبر أخطائي فقط",
   "This drive could not be saved on this phone.": "تعذّر حفظ هذه الرحلة على هذا الهاتف.",
   "Lango heard no answer in this drive, so there is no report.": "لم يسمع لانجو أي إجابة في هذه الرحلة، لذلك لا يوجد تقرير.",
-  "The drive is saved. The coach is writing its summary...": "الرحلة محفوظة. المدرّب يكتب ملخصه...",
+  "The coach is writing its summary...": "المدرّب يكتب ملخصه...",
   "Making your report...": "جارٍ إعداد تقريرك...",
 };

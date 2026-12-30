@@ -65,7 +65,8 @@ session. The hook is only a reminder; the workflow applies even if it does not f
   microphone opens by itself on their turn and closes after a silence, never while the coach is talking or a
   recording is played, and never while the app is not in front; the screen always shows that it is on; "End the
   drive" is always there; nothing is sent when nothing was said (a phone that reports no loudness cannot show
-  that, so there a take of eight seconds is written down to find out). Opening its address starts nothing. The mistake cards ask ten of
+  that, so there a take of eight seconds is written down to find out; in a conversation drive twenty seconds, and
+  forty-five where a longer answer is asked for, `answerBlindMs`). Opening its address starts nothing. The mistake cards ask ten of
   the learner's own cards at most and then end by themselves. After Start it never asks for a tap (the
   owner's ask, 25 December 2026: safety first, the person only talks): when it hears nothing it says the sentence
   once more, then leaves the card, and after two such cards in a row it says so and ends by itself; when an answer
@@ -87,8 +88,10 @@ session. The hook is only a reminder; the workflow applies even if it does not f
     voice. Do not write that it can. "Stop" alone is followed on the phone with no call.
   - The focus points are the learner's own mistakes (`driveFocus`). A focus point counts as used right only in a
     sentence of their own, never for repeating the coach. With no history, none is invented.
-  - A finished drive is saved once as a session (`source: 'talk'` with the optional `drive` field), also when the
-    summary cannot be had or the screen is left, so the learning profile and Practice get its mistakes.
+  - A drive is saved as one session (`source: 'talk'` with the optional `drive` field, one id for the drive). It is
+    kept when the app is left (`draftSession`, not read into the profile) and added when it ends (`addSession`,
+    read once), before the summary is asked for; the summary is then written into the same session. So the
+    learning profile and Practice get its mistakes, also when the summary cannot be had or the screen is left.
   - The report compares with earlier drives only when one with enough words is saved (`compareDrives`). It never
     scores pronunciation: it reads a transcript made in a car.
   Code: `src/components/CarScreen.tsx`, `src/lib/carScript.ts`, `src/lib/driveCoach.ts` (pure, unit tested),

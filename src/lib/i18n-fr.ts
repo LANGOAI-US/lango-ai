@@ -2194,6 +2194,6 @@ export const FR: Record<string, string> = {
   "Only my biggest mistakes": "Seulement mes plus grosses erreurs",
   "This drive could not be saved on this phone.": "Ce trajet n'a pas pu être enregistré sur ce téléphone.",
   "Lango heard no answer in this drive, so there is no report.": "Lango n'a entendu aucune réponse pendant ce trajet, il n'y a donc pas de bilan.",
-  "The drive is saved. The coach is writing its summary...": "Le trajet est enregistré. Le coach écrit son résumé...",
+  "The coach is writing its summary...": "Le coach écrit son résumé...",
   "Making your report...": "Préparation de ton rapport...",
 };

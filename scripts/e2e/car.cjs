@@ -386,6 +386,7 @@ async function away(browser) {
   await hide(s.p, true);
   await s.p.waitForTimeout(1500);
   const draft = await savedDrives(s.p);
+  const readEarly = await s.p.evaluate(() => { const d = JSON.parse(localStorage.getItem('lango:v1')); return d.sessions.filter((x) => x.drive).some((x) => (d.learning?.seen || []).includes(x.id)); });
   const gone = await s.p.evaluate(() => window.__mic());
   await hide(s.p, false);
   const r = await ride(s, 120000);
@@ -396,6 +397,8 @@ async function away(browser) {
   console.log(`  ${r.sec} s, ${s.sent} answers written down, ${s.turns.length} coach turns`);
   check('what was said so far is saved the moment the app is left, and the microphone is closed', draft.length === 1 && draft[0].transcript === 'My day is good.' && !gone.live, { draft, gone });
   check('back in the app it says so, asks its question again and goes on by itself', s.spoken.includes('Welcome back. Let us go on.') && s.spoken.includes('Glad to hear it. What will you do tonight?'), s.spoken);
+  const readLate = await s.p.evaluate(() => { const d = JSON.parse(localStorage.getItem('lango:v1')); return d.sessions.filter((x) => x.drive).every((x) => (d.learning?.seen || []).includes(x.id)); });
+  check('the drive is read into the learning profile once, when it ends, not while it is only kept', !readEarly && readLate, { readEarly, readLate });
   check('the answer that arrived late is never said and changes nothing', !s.spoken.includes('This late answer must never be said.'), s.spoken);
   check('the answer said again is counted once: one session, one answer in it', all === 2 && drives.length === 1 && drives[0].drive.turns === 1 && drives[0].transcript === 'My day is very good.', { all, drives });
   check('the microphone hears nothing while anything is played', log.heardWhileTalking === 0, log.heardWhileTalking);

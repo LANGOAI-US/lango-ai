@@ -103,7 +103,7 @@ export default function CarScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { t } = useT();
-  const { profile, patchProfile, learning, sessions, recordSkill, addSession, updateSession } = useStore();
+  const { profile, patchProfile, learning, sessions, recordSkill, addSession, draftSession, updateSession, verifySaved } = useStore();
   const { target, variety } = usePracticeLanguage();
   const L = CAR_LINES[carLang(target)];
   const D = DRIVE_LINES[driveLang(target)];
@@ -132,8 +132,8 @@ export default function CarScreen() {
   // Why a conversation drive ended, when it was not the learner who ended it. And whether it was saved: once only.
   const endWhy = useRef<DriveNote['ended']>(undefined);
   const kept = useRef(false);
-  // The session of this drive was written once already (when the app was left): the next write replaces it.
-  const drafted = useRef(false);
+  // The length of the last answer, taken back when that answer has to be said again.
+  const lastTake = useRef(0);
   // The answer under way ended by going quiet, so its last moments were silence and not speech.
   const endedQuiet = useRef(false);
   // The cards of this drive, fixed when it starts: answering one must not reorder the rest.
@@ -306,7 +306,6 @@ export default function CarScreen() {
       spokeSec.current = 0;
       endWhy.current = undefined;
       kept.current = false;
-      drafted.current = false;
       talk.current = null;
       setReport(null);
       setElapsed(0);
@@ -359,13 +358,14 @@ export default function CarScreen() {
       if (!same(g)) return;
       // One lost answer does not end the drive: the coach asks for it once more. Not when the server asks to wait.
       const limited = e instanceof FriendlyError && e.code === 'rate_limited';
-      if (!limited && misses.current < 1) { misses.current++; await say(D.unheard, g); if (same(g)) yourTurn(g); return; }
+      // The answer will be said again and takes the place of this one: its time is not counted twice.
+      if (!limited && misses.current < 1) { misses.current++; spokeSec.current = Math.max(0, spokeSec.current - lastTake.current); await say(D.unheard, g); if (same(g)) yourTurn(g); return; }
       endWhy.current = 'trouble';
       return giveUp(g, D.endTrouble, e instanceof FriendlyError ? e.message : t('Lango could not answer, so the drive ended.'));
     }
     // Overtaken (the app was left, or the drive ended, before the coach answered): it changed nothing.
     if (!step) return;
-    // What was learned is saved even when the app was left in this moment.
+    // What this answer showed about the learner's own mistakes goes into the learning profile.
     for (const a of step.attempts) {
       if (data.current.learning.skills.some((x) => x.id === a.skillId)) recordSkill(a.skillId, { id: newId(), at: Date.now(), via: 'voice', ok: a.ok, prompt: a.prompt, answer: a.answer, audio: null });
     }
@@ -393,17 +393,16 @@ export default function CarScreen() {
 
   /**
    * The conversation is written to the learner's history from what is on the phone, at once. It is the same
-   * session each time (one id for the drive), so writing it again replaces it and nothing is counted twice.
+   * session each time (one id for the drive), so writing it again replaces it. While the drive is under way it
+   * is only kept (`draft`); the finished drive is read into the learning profile, once.
    * With no answer in it there is nothing to save.
    */
-  function saveNow(): { session: Session; note: DriveNote } | null {
+  function saveNow(draft: boolean): { session: Session; note: DriveNote } | null {
     const tk = talk.current;
     if (!tk || !tk.turns()) return null;
     const n = noteNow();
     const session = tk.snapshot(n, savedLevel ? level : null);
-    const done = drafted.current ? updateSession(session.id, session) : addSession(session);
-    drafted.current = true;
-    done.catch(() => { if (live.current) setError(t('This drive could not be saved on this phone.')); });
+    if (draft) draftSession(session); else addSession(session);
     return { session, note: n };
   }
 
@@ -413,15 +412,20 @@ export default function CarScreen() {
     if (!tk || kept.current) return;
     kept.current = true;
     tk.cancel();
-    const now = saveNow();
+    const now = saveNow(false);
     if (!now) return;
-    if (live.current) { setReport({ ...now, wrap: null }); setSaving(true); }
+    // Only this drive's own screen is touched: "Another drive" may have started a new one meanwhile.
+    const mine = () => live.current && talk.current === tk;
+    if (mine()) { setReport({ ...now, wrap: null }); setSaving(true); }
+    // A phone with no room left: the report then says that it is not saved.
+    verifySaved(() => true).then((ok) => { if (!ok && mine()) setError(t('This drive could not be saved on this phone.')); });
     tk.summary().then((wrap) => {
       if (!wrap) return;
       const session = tk.snapshot(now.note, savedLevel ? level : null, wrap);
-      updateSession(session.id, session).catch(() => {});
-      if (live.current) setReport({ session, wrap, note: now.note });
-    }).finally(() => { if (live.current) setSaving(false); });
+      // Only when the session is still there: a report the learner deleted meanwhile is not brought back.
+      updateSession(session.id, session);
+      if (mine()) setReport({ session, wrap, note: now.note });
+    }).finally(() => { if (mine()) setSaving(false); });
   }
 
   /** The learner's turn: the microphone opens a moment after the coach stops talking. */
@@ -505,7 +509,8 @@ export default function CarScreen() {
       if (talking()) {
         // The silence that ended the answer is not speaking time.
         const tail = endedQuiet.current ? (answerQuietMs(kindNow.current === 'menu' ? 'daily' : kindNow.current) || 0) / 1000 : 0;
-        spokeSec.current += Math.max(0.5, take.duration - tail);
+        lastTake.current = Math.max(0.5, take.duration - tail);
+        spokeSec.current += lastTake.current;
         // "Stop" is followed at once, on the phone. Everything else they ask for is understood by the coach.
         if (heardCommand(said, target) === 'stop') then = () => endTalk(g);
         else then = () => converse(g, said);
@@ -701,13 +706,15 @@ export default function CarScreen() {
     const sub = AppState.addEventListener('change', (s) => {
       if (ended.current) return;
       if (s === 'active') { backRef.current(); return; }
-      if (!away.current) leftAt.current = Date.now();
+      // A phone can tell this twice (inactive, then background): the drive is saved on the first.
+      const first = !away.current;
+      if (first) leftAt.current = Date.now();
       away.current = true;
       gen.current++;
       lock.current = false;
       // A phone may never show this page again: what was said so far is saved now, and an answer on its way is dropped.
       talk.current?.cancel();
-      if (!kept.current) saveNow();
+      if (first && !kept.current) saveNow(true);
       stopSpeaking();
       stopClip();
       mic.cancel();
@@ -991,7 +998,7 @@ function DriveReport({ report, sessions, target, writing }: { report: Report; se
         <Stat n={String(fillers)} label={t('Filler words')} />
       </View>
       {wrap?.summary ? <T size={14} style={{ marginTop: 14, lineHeight: 21 }} content>{wrap.summary}</T> : writing ? (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 14 }}><ActivityIndicator size="small" color={colors.brand} /><T size={13} color={colors.inkSoft}>{t('The drive is saved. The coach is writing its summary...')}</T></View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 14 }}><ActivityIndicator size="small" color={colors.brand} /><T size={13} color={colors.inkSoft}>{t('The coach is writing its summary...')}</T></View>
       ) : !wrap ? <T size={13} color={colors.inkSoft} style={{ marginTop: 14 }}>{t('The coach could not write a summary (no connection), but the drive is saved.')}</T> : null}
       {wrap?.wins.length ? (
         <View style={styles.row}>
