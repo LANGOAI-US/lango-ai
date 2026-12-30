@@ -4,7 +4,7 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { PAYWALL_SETTING, allowed, levelOf, recordingsToday, trialDaysLeft, type Feature, type Level, type PlanState, type ServerPlan } from './plan';
+import { FREE_LIVE_SEC_PER_DAY, PAYWALL_SETTING, addLiveSec, allowed, levelOf, liveSecToday, recordingMaxSec, recordingsToday, trialDaysLeft, type Feature, type Level, type PlanState, type ServerPlan } from './plan';
 import type { Session } from './types';
 
 /**
@@ -97,5 +97,35 @@ export function mayUse(feature: Feature, sessions: Pick<Session, 'createdAt' | '
   if (!PAYWALL_ON || !loaded) return true;
   const now = Date.now();
   const level = levelOf(state, now);
-  return allowed(feature, level, feature === 'record' && level === 'free' ? recordingsToday(sessions, now) : 0);
+  if (level !== 'free') return true;
+  return allowed(feature, level, feature === 'record' ? recordingsToday(sessions, now) : feature === 'live' ? liveSecToday(state, now) : 0);
+}
+
+/**
+ * How long the take that starts now may run. Like `mayUse`, it never shortens on a guess: before the
+ * device's storage is read, and with the paywall off, it is the technical limit.
+ */
+export function takeMaxSec(technicalMaxSec: number): number {
+  if (!PAYWALL_ON || !loaded) return technicalMaxSec;
+  return recordingMaxSec(levelOf(state, Date.now()), technicalMaxSec);
+}
+
+/**
+ * The Live Coach listened for `sec` seconds (called by its engine when a part ends, never from a screen).
+ * Only counted on the free plan, where the minutes are limited.
+ */
+export function noteLiveListened(sec: number) {
+  if (!PAYWALL_ON || !loaded || !(sec > 0)) return;
+  const now = Date.now();
+  if (levelOf(state, now) !== 'free') return;
+  state = addLiveSec(state, sec, now);
+  persist();
+}
+
+/** Seconds of Live Coach left today. Infinity when nothing limits it. */
+export function liveLeftSec(): number {
+  if (!PAYWALL_ON || !loaded) return Infinity;
+  const now = Date.now();
+  if (levelOf(state, now) !== 'free') return Infinity;
+  return Math.max(0, FREE_LIVE_SEC_PER_DAY - liveSecToday(state, now));
 }

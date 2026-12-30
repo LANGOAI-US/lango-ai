@@ -21,6 +21,7 @@ import { countWords } from '@/lib/analysis';
 import { audioUri, dropRecording, keepRecording, recordingsNamed, type AudioRef } from '@/lib/audioStore';
 import { addPart, EMPTY_TALK, endTalk, type LiveTalk } from '@/lib/liveBuffer';
 import { getLive, setLive, useLiveCoach } from '@/lib/liveCoach';
+import { liveLeftSec, noteLiveListened } from '@/lib/planState';
 import { hasNewNative } from '@/lib/liveSpeech';
 import { buildSession } from '@/lib/pipeline';
 import { levelOf } from '@/lib/recorderMeter';
@@ -141,6 +142,8 @@ export function LiveCoachAgent() {
     const r = rec.current;
     const sec = (Date.now() - r.startedAt) / 1000;
     r.active = false;
+    // The free plan has a number of minutes a day: what was listened to is counted when a part ends.
+    noteLiveListened(sec);
     // A recorder whose microphone already ended by itself may never answer stop(): do not wait for it.
     let stopped = false;
     if (recorder.isRecording) { try { await within(recorder.stop(), 3000); stopped = true; } catch {} }
@@ -206,7 +209,10 @@ export function LiveCoachAgent() {
         const st = recorder.getStatus();
         if (st.metering != null) { r.metered = true; const lv = levelOf(st.metering); if (lv > r.peak) r.peak = lv; }
       } catch {}
-      if ((Date.now() - r.startedAt) / 1000 >= partSec() || !recorder.isRecording) sync(true);
+      const sec = (Date.now() - r.startedAt) / 1000;
+      // Today's free minutes are used up: say so and turn off. What was heard is still coached.
+      if (liveLeftSec() <= sec) { setLive({ on: false, note: 'limit' }); return; }
+      if (sec >= partSec() || !recorder.isRecording) sync(true);
     }, 1000);
     return () => clearInterval(id);
   }, [want, recorder, sync]);

@@ -9,6 +9,8 @@ import { ensureAiConsent } from './consent';
 import { useStore } from './store';
 import { useTake, type Take } from './useTake';
 import { LONG_MAX_SEC } from './recordingLimit';
+import { usePlan } from './planState';
+import { recordingMaxSec } from './plan';
 import { tap } from '@/components/ui';
 import { tr } from './i18n';
 import { asTarget } from './target';
@@ -22,7 +24,9 @@ export type RetryProblem = { message: string; take?: Take; permission?: boolean 
 
 export function useRetry(session: Session | undefined, focus: RetryFocus | null, onSaved: () => void) {
   const { profile, patchProfile, updateSession } = useStore();
-  const take = useTake(LONG_MAX_SEC, () => ensureAiConsent(profile, patchProfile), true);
+  const { level } = usePlan();
+  const maxSec = recordingMaxSec(level, LONG_MAX_SEC);
+  const take = useTake(maxSec, () => ensureAiConsent(profile, patchProfile), true);
   const [problem, setProblem] = useState<RetryProblem | null>(null);
   const [step, setStep] = useState<Step | null>(null);
   const target = asTarget(session?.target);
@@ -92,6 +96,8 @@ export function useRetry(session: Session | undefined, focus: RetryFocus | null,
 
   const error = problem?.message || take.error;
   return {
+    /** How long this take may run (shorter on the free plan). */
+    maxSec,
     recording: take.recording,
     starting: take.starting,
     stopping: take.stopping,

@@ -4,8 +4,8 @@
 // lives in LiveCoachAgent.
 import { useEffect, useSyncExternalStore } from 'react';
 
-/** mic: the microphone could not be opened. lost: something that was heard could not be sent or coached. load: its code could not be fetched. */
-export type LiveNote = '' | 'mic' | 'lost' | 'load';
+/** mic: the microphone could not be opened. lost: something that was heard could not be sent or coached. load: its code could not be fetched. limit: today's free minutes are used up (src/lib/plan.ts). */
+export type LiveNote = '' | 'mic' | 'lost' | 'load' | 'limit';
 /** used: it was turned on at least once since the app opened (the engine is loaded from then on). */
 /** busy: another part of the app is using the microphone right now (a practice take, a talk, Santa). */
 export type LiveState = { on: boolean; listening: boolean; saved: number; note: LiveNote; used: boolean; busy: boolean };

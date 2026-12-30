@@ -103,7 +103,7 @@ export default function Profile() {
             color={pro.level === 'pro' ? colors.good : colors.brand}
             bg={pro.level === 'pro' ? colors.goodSoft : colors.brandSoft}
             title={t('Lango Pro')}
-            sub={!pro.ready ? undefined : pro.level === 'pro' ? t('Lango Pro is on.') : pro.level === 'trial' ? t('Free days: everything is open') : t('Record without limits, calls and Live Coach')}
+            sub={!pro.ready ? undefined : pro.level === 'pro' ? t('Lango Pro is on.') : pro.level === 'trial' ? t('Free days: everything is open') : t('No daily limits, and rehearsal calls')}
             onPress={() => router.push('/pro')}
           /></View>
         ) : null}

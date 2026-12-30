@@ -23,8 +23,15 @@ export const PAYWALL_SETTING = process.env.EXPO_PUBLIC_PAYWALL === 'on';
 
 export const priceLabel = (usd = PRICE_USD) => `$${Number.isInteger(usd) ? usd : usd.toFixed(2)}`;
 
-/** What Pro unlocks. `record` is counted per day on the free plan; the others are Pro only. */
-export type Feature = 'record' | 'call' | 'live';
+/** Minutes of Live Coach a day on the free plan, in seconds. */
+export const FREE_LIVE_SEC_PER_DAY = 15 * 60;
+export const FREE_LIVE_MIN_PER_DAY = Math.round(FREE_LIVE_SEC_PER_DAY / 60);
+
+/**
+ * What the plans decide. On the free plan `record` is counted per day and `live` in seconds per day;
+ * `call` (a rehearsal as a call) and `meeting` (Lango in an online meeting) are Pro only.
+ */
+export type Feature = 'record' | 'call' | 'live' | 'meeting';
 
 /** What the server last said about this account's subscription. */
 export type ServerPlan = {
@@ -43,6 +50,8 @@ export type PlanState = {
   server?: ServerPlan | null;
   /** When `server` was last heard from. */
   checkedAt?: number;
+  /** Seconds the Live Coach listened on one day (`day` is that day on this device, as 2026-12-30). */
+  live?: { day: string; sec: number };
 };
 
 const DAY = 86400000;
@@ -81,10 +90,30 @@ export function recordingsToday(sessions: Pick<Session, 'createdAt' | 'source' |
   return n;
 }
 
-/** May this person use the feature now? `usedToday` only matters for `record`. */
+export function dayKey(now: number): string {
+  const d = new Date(now);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+/** Seconds the Live Coach has listened today. Another day's count is not today's. */
+export function liveSecToday(plan: PlanState | null | undefined, now: number): number {
+  return plan?.live && plan.live.day === dayKey(now) ? Math.max(0, plan.live.sec) : 0;
+}
+
+/** The count after the Live Coach listened `sec` more seconds. */
+export function addLiveSec(plan: PlanState, sec: number, now: number): PlanState {
+  return { ...plan, live: { day: dayKey(now), sec: Math.round(liveSecToday(plan, now) + Math.max(0, sec)) } };
+}
+
+/**
+ * May this person use the feature now? `usedToday`: recordings made today for `record`, seconds listened
+ * today for `live`.
+ */
 export function allowed(feature: Feature, level: Level, usedToday = 0): boolean {
   if (level !== 'free') return true;
-  return feature === 'record' && usedToday < FREE_RECORDINGS_PER_DAY;
+  if (feature === 'record') return usedToday < FREE_RECORDINGS_PER_DAY;
+  if (feature === 'live') return usedToday < FREE_LIVE_SEC_PER_DAY;
+  return false;
 }
 
 /** How long one recording may run: the free plan's own limit, never more than what one upload can carry. */

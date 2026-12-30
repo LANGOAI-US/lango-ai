@@ -2,7 +2,7 @@
 // (mocked: no real payment service is called).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { FREE_RECORDING_MAX_SEC, recordingMaxSec, FREE_RECORDINGS_PER_DAY, GRACE_MS, PRICE_USD, TRIAL_DAYS, allowed, levelOf, priceLabel, recordingsToday, trialDaysLeft } from '../src/lib/plan.ts';
+import { FREE_LIVE_SEC_PER_DAY, addLiveSec, dayKey, liveSecToday, FREE_RECORDING_MAX_SEC, recordingMaxSec, FREE_RECORDINGS_PER_DAY, GRACE_MS, PRICE_USD, TRIAL_DAYS, allowed, levelOf, priceLabel, recordingsToday, trialDaysLeft } from '../src/lib/plan.ts';
 
 const DAY = 86400000;
 const NOW = new Date(2026, 11, 25, 15, 0, 0).getTime();
@@ -40,16 +40,21 @@ test('a paid month is Pro, with three days of grace for a phone that was offline
   assert.equal(levelOf({ firstSeen: old, server: null }, NOW), 'free');
 });
 
-test('free: five recordings a day, no call, no Live Coach; the free days and Pro open everything', () => {
+test('free: five recordings a day, 15 minutes of Live Coach, no call, no meeting; the free days and Pro open everything', () => {
   assert.equal(allowed('record', 'free', 0), true);
   assert.equal(allowed('record', 'free', 4), true);
   assert.equal(allowed('record', 'free', 5), false);
   assert.equal(allowed('call', 'free'), false);
-  assert.equal(allowed('live', 'free'), false);
+  assert.equal(FREE_LIVE_SEC_PER_DAY, 900);
+  assert.equal(allowed('live', 'free', 0), true);
+  assert.equal(allowed('live', 'free', 899), true);
+  assert.equal(allowed('live', 'free', 900), false);
+  assert.equal(allowed('meeting', 'free'), false);
   for (const level of ['trial', 'pro'] as const) {
     assert.equal(allowed('record', level, 99), true);
     assert.equal(allowed('call', level), true);
-    assert.equal(allowed('live', level), true);
+    assert.equal(allowed('live', level, 99999), true);
+    assert.equal(allowed('meeting', level), true);
   }
 });
 
@@ -66,6 +71,17 @@ test("only today's takes with the Record button are counted", () => {
   ];
   assert.equal(recordingsToday(sessions, NOW), 2);
   assert.equal(recordingsToday([], NOW), 0);
+});
+
+test('Live Coach minutes are counted per day and start again the next day', () => {
+  let plan = addLiveSec({ firstSeen: 1 }, 120.4, NOW);
+  plan = addLiveSec(plan, 300, NOW + 60000);
+  assert.equal(liveSecToday(plan, NOW + 120000), 420);
+  assert.equal(plan.live?.day, dayKey(NOW));
+  assert.equal(plan.firstSeen, 1, 'nothing else in the saved plan is touched');
+  assert.equal(liveSecToday(plan, NOW + DAY), 0);
+  assert.equal(liveSecToday(addLiveSec(plan, 30, NOW + DAY), NOW + DAY), 30);
+  assert.equal(liveSecToday({}, NOW), 0, 'a plan saved before this field existed');
 });
 
 /* The server, with Stripe and the store stubbed. */

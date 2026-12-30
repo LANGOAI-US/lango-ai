@@ -9,24 +9,25 @@ import { useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import { Button, Card, Header, Screen, T, fmtDay, tap } from './ui';
 import { proCheckout, proConfirm, proPortal, proRefresh, useAccount } from '@/lib/account';
 import { FriendlyError } from '@/lib/api';
-import { FREE_RECORDINGS_PER_DAY, FREE_RECORDING_MAX_MIN, TRIAL_DAYS, priceLabel } from '@/lib/plan';
+import { FREE_LIVE_MIN_PER_DAY, FREE_RECORDINGS_PER_DAY, FREE_RECORDING_MAX_MIN, TRIAL_DAYS, priceLabel } from '@/lib/plan';
 import { usePlan } from '@/lib/planState';
 import { colors, radius } from '@/lib/theme';
 import { ltr } from '@/lib/i18n';
 import { useT } from '@/lib/useT';
-import { LIVE_WHERE } from './LiveCoachCard';
+import { LIVE_LIMIT, LIVE_WHERE } from './LiveCoachCard';
 
-const PRO: { icon: keyof typeof Ionicons.glyphMap; title: string; text: string; note?: string }[] = [
-  { icon: 'mic', title: 'Record as much as you like', text: 'The free plan has {n} recordings a day, up to {m} minutes each.' },
+const PRO: { icon: keyof typeof Ionicons.glyphMap; title: string; text: string; note?: string; free?: string }[] = [
+  { icon: 'mic', title: 'No daily limit on recordings', text: 'The free plan has {n} recordings a day, up to {m} minutes each.' },
   { icon: 'call', title: 'Rehearsal calls', text: 'Practice an interview or a meeting out loud, as a phone call with an AI partner.' },
-  { icon: 'radio', title: 'Live Coach', text: 'It listens to your meetings and work conversations, and turns them into your weekly report.', note: LIVE_WHERE },
+  { icon: 'radio', title: 'Live Coach', text: 'It listens to your meetings and work conversations, and turns them into your weekly report.', note: LIVE_WHERE, free: 'The free plan has {l} minutes of Live Coach a day.' },
 ];
-const FREE = ['{n} recordings a day of up to {m} minutes, with your corrections', 'Practice of your own mistakes, as often as you like', 'Your records and your progress'];
+const FREE = ['{n} recordings a day of up to {m} minutes, with your corrections', '{l} minutes of Live Coach a day', 'Practice of your own mistakes, as often as you like', 'Your records and your progress'];
 
 const WHY: Record<string, string> = {
-  record: 'You have made your {n} recordings for today. Come back tomorrow, or record without a limit with Pro.',
+  record: 'You have made your {n} recordings for today. Come back tomorrow, or record with no daily limit with Pro.',
   call: 'Rehearsal calls are part of Lango Pro. A text rehearsal is free.',
-  live: 'The Live Coach is part of Lango Pro.',
+  live: LIVE_LIMIT,
+  meeting: 'Lango in your meeting is part of Lango Pro.',
 };
 
 function leave(url: string) {
@@ -121,7 +122,7 @@ export function ProScreen() {
           <Ionicons name={isPro ? 'checkmark-circle' : level === 'trial' ? 'gift' : 'information-circle'} size={18} color={isPro ? colors.good : colors.brand} />
           <T w="medium" size={14} style={{ flex: 1, lineHeight: 20 }}>{ready ? status : ' '}</T>
         </View>
-        {!isPro && from && WHY[from] && level === 'free' ? <T size={14} color={colors.inkSoft} style={{ marginTop: 10, lineHeight: 21 }}>{t(WHY[from], { n: FREE_RECORDINGS_PER_DAY, m: FREE_RECORDING_MAX_MIN })}</T> : null}
+        {!isPro && from && WHY[from] && level === 'free' ? <T size={14} color={colors.inkSoft} style={{ marginTop: 10, lineHeight: 21 }}>{t(WHY[from], { n: FREE_RECORDINGS_PER_DAY, m: FREE_RECORDING_MAX_MIN, l: FREE_LIVE_MIN_PER_DAY })}</T> : null}
 
         <T w="bold" size={17} style={{ marginTop: 22, marginBottom: 10 }} accessibilityRole="header">{t('What Pro adds')}</T>
         <Card>
@@ -130,7 +131,7 @@ export function ProScreen() {
               <View style={styles.itemIcon}><Ionicons name={p.icon} size={18} color={colors.brand} /></View>
               <View style={{ flex: 1, minWidth: 0 }}>
                 <T w="semibold" size={15}>{t(p.title)}</T>
-                <T size={13} color={colors.inkSoft} style={{ marginTop: 2, lineHeight: 19 }}>{t(p.text, { n: FREE_RECORDINGS_PER_DAY, m: FREE_RECORDING_MAX_MIN })}{p.note ? ` ${t(p.note)}` : ''}</T>
+                <T size={13} color={colors.inkSoft} style={{ marginTop: 2, lineHeight: 19 }}>{t(p.text, { n: FREE_RECORDINGS_PER_DAY, m: FREE_RECORDING_MAX_MIN, l: FREE_LIVE_MIN_PER_DAY })}{p.note ? ` ${t(p.note)}` : ''}{p.free ? ` ${t(p.free, { l: FREE_LIVE_MIN_PER_DAY })}` : ''}</T>
               </View>
             </View>
           ))}
@@ -141,7 +142,7 @@ export function ProScreen() {
           {FREE.map((f, i) => (
             <View key={f} style={{ flexDirection: 'row', gap: 10, marginTop: i ? 8 : 0 }}>
               <Ionicons name="checkmark" size={17} color={colors.good} style={{ marginTop: 2 }} />
-              <T size={14} style={{ flex: 1, lineHeight: 20 }}>{t(f, { n: FREE_RECORDINGS_PER_DAY, m: FREE_RECORDING_MAX_MIN })}</T>
+              <T size={14} style={{ flex: 1, lineHeight: 20 }}>{t(f, { n: FREE_RECORDINGS_PER_DAY, m: FREE_RECORDING_MAX_MIN, l: FREE_LIVE_MIN_PER_DAY })}</T>
             </View>
           ))}
         </Card>

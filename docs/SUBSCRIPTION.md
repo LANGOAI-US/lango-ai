@@ -11,7 +11,8 @@ without them nothing is locked and nothing about Pro is shown.
 | Recordings | 5 a day (`FREE_RECORDINGS_PER_DAY`), each up to 5 minutes (`FREE_RECORDING_MAX_SEC`) | no limit a day; one recording up to 12 minutes (6 on Safari), the size of one upload |
 | Practice of your own mistakes, records, progress | yes | yes |
 | Rehearsal as a call | no (text rehearsal is free) | yes |
-| Live Coach | no | yes |
+| Live Coach | 15 minutes a day (`FREE_LIVE_SEC_PER_DAY`) | no daily limit |
+| Lango in an online meeting | no | yes (the lock is ready as `mayUse('meeting')`; the feature itself is in another pull request) |
 
 Every new person gets `EXPO_PUBLIC_PRO_TRIAL_DAYS` days (default 7) with everything open, without a card and
 without an account. People who already use Lango get the same days, counted from the first time they open
@@ -42,7 +43,7 @@ changed for them in Stripe.
   answer arrives with the account sync that already runs for signed-in people, after a payment, and from
   "Check again". Opening a page never asks the server.
 - `src/components/ProScreen.tsx` (`/pro`): the page. Its code loads only when it opens.
-- The locks are one line each, inside the tap: `mayUse('record' | 'call' | 'live')` in
+- The locks are one line each, inside the tap: `mayUse('record' | 'call' | 'live' | 'meeting')` in
   `src/app/(tabs)/practice.tsx`, `src/app/(tabs)/talk.tsx`, `src/components/CallScreen.tsx` and
   `src/lib/useLiveSwitch.ts`.
 - `api/_lib/billing.js`, reached through `api/account.js` (the hosting plan allows twelve functions): checkout,

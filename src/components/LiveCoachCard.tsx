@@ -7,6 +7,10 @@ import { useLiveCoach } from '@/lib/liveCoach';
 import { useLiveSwitch } from '@/lib/useLiveSwitch';
 import { colors, radius } from '@/lib/theme';
 import { useT } from '@/lib/useT';
+import { FREE_LIVE_MIN_PER_DAY } from '@/lib/plan';
+
+/** Said when today's free minutes are used up, here and on the Lango Pro page. */
+export const LIVE_LIMIT = 'You have used your {l} free minutes of Live Coach for today. It is back tomorrow, or with no daily limit with Pro.';
 
 /**
  * Where the Live Coach listens, said honestly. Phone apps: listening with the screen locked has not been
@@ -18,7 +22,7 @@ export function LiveCoachCard() {
   const { t } = useT();
   const live = useLiveCoach();
   const turn = useLiveSwitch();
-  const note = live.note === 'mic' ? t('Lango could not open the microphone. Allow it and try again.') : live.note === 'load' ? t('Live Coach could not be loaded. Check your connection and try again.') : live.note === 'lost' ? t('Part of what was heard could not be sent. Check your connection.') : '';
+  const note = live.note === 'mic' ? t('Lango could not open the microphone. Allow it and try again.') : live.note === 'load' ? t('Live Coach could not be loaded. Check your connection and try again.') : live.note === 'lost' ? t('Part of what was heard could not be sent. Check your connection.') : live.note === 'limit' ? t(LIVE_LIMIT, { l: FREE_LIVE_MIN_PER_DAY }) : '';
 
   // It sits inside the brand-coloured top of Home, so it is a white card and its note is white.
   const noteLine = note ? <T size={13} color={colors.white} style={{ marginTop: 8 }} accessibilityLiveRegion="polite">{note}</T> : null;

@@ -29,8 +29,8 @@ import { openTextCoach, prettyNumber, TEXT_NUMBER } from '@/lib/linq';
 import { ensureAiConsent } from '@/lib/consent';
 import { hasNewNative } from '@/lib/liveSpeech';
 import { useT } from '@/lib/useT';
-import { currentLevel, mayUse } from '@/lib/planState';
-import { FREE_RECORDING_MAX_MIN, recordingMaxSec } from '@/lib/plan';
+import { mayUse, takeMaxSec } from '@/lib/planState';
+import { FREE_RECORDING_MAX_MIN } from '@/lib/plan';
 import { useReducedMotion } from '@/lib/useReducedMotion';
 import { LONG_BPS, LONG_MAX_SEC } from '@/lib/recordingLimit';
 import { dirIcon, ltr, startSpace, tr } from '@/lib/i18n';
@@ -50,6 +50,9 @@ const PRESET = {
 type Problem = { message: string; uri?: string; duration?: number; permission?: boolean; ref?: string };
 // Whisper heard a different language from the one being practiced.
 type Mismatch = { heard: Target | 'other'; as: Target; res: Transcript; uri: string; duration: number };
+
+/** Shown in the last minute of a free recording. */
+const FREE_ENDING = 'Less than a minute left. A free recording is up to {m} minutes long. It will finish by itself and be coached.';
 
 export default function Practice() {
   const router = useRouter();
@@ -156,7 +159,8 @@ export default function Practice() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []));
 
-  // No time limit. A recording only ends by itself when it is about as large as one upload can carry.
+  // A recording ends by itself when it is about as large as one upload can carry, or at the free plan's
+  // length when that applies (`maxSec`, set on the tap that starts the take).
   useEffect(() => {
     if (recording && seconds >= maxSec) stop();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -176,7 +180,7 @@ export default function Practice() {
     // The free plan has a few recordings a day (src/lib/plan.ts). Over that, the tap opens the Pro page.
     if (!mayUse('record', sessions)) { router.push({ pathname: '/pro', params: { from: 'record' } }); return; }
     // Decided on this tap and kept for the whole take: a free recording is shorter (src/lib/plan.ts).
-    setMaxSec(recordingMaxSec(currentLevel(), LONG_MAX_SEC));
+    setMaxSec(takeMaxSec(LONG_MAX_SEC));
     setProblem(null);
     setMismatch(null);
     // No request when the screen opens: whether voice coaching is up is asked on the first tap
@@ -365,7 +369,7 @@ export default function Practice() {
               <View style={styles.recStatus}>
                 <Ionicons name="information-circle-outline" size={14} color={colors.inkSoft} />
                 <T size={12} color={colors.inkSoft} style={{ flexShrink: 1 }}>
-                  {seconds >= maxSec - 60 ? (maxSec < LONG_MAX_SEC ? t('Less than a minute left. A free recording is up to {m} minutes long.', { m: FREE_RECORDING_MAX_MIN }) : t('Less than a minute left. This recording will finish by itself.')) : BACKGROUND_OK ? t('Recording. It keeps going if you lock your screen or switch apps.') : t('Recording. Keep Lango open until you finish.')}
+                  {seconds >= maxSec - 60 ? (maxSec < LONG_MAX_SEC ? t(FREE_ENDING, { m: FREE_RECORDING_MAX_MIN }) : t('Less than a minute left. This recording will finish by itself.')) : BACKGROUND_OK ? t('Recording. It keeps going if you lock your screen or switch apps.') : t('Recording. Keep Lango open until you finish.')}
                 </T>
               </View>
               <Pressable onPress={() => stop(true)} style={{ marginTop: 6, padding: 8 }} accessibilityRole="button">

@@ -22,6 +22,8 @@ const URL0 = `http://localhost:${PORT}`;
 const SHOTS = process.env.SHOTS;
 const shot = async (p, name) => { if (!SHOTS) return; fs.mkdirSync(SHOTS, { recursive: true }); await p.waitForTimeout(500); await p.screenshot({ path: path.join(SHOTS, `${name}.png`) }); };
 
+// The Live Coach's on button on Home (its wording changed between versions, its role did not).
+const LIVE_ON = '[aria-label*="Live Coach"][role="button"], [aria-label="Turn on Lango in your next meeting"]';
 let bad = 0, n = 0;
 const check = (name, ok, detail) => { n++; if (!ok) bad++; console.log(ok ? '  ok  ' : '  FAIL', name, ok || detail === undefined ? '' : JSON.stringify(detail).slice(0, 500)); };
 const DAY = 864e5;
@@ -110,12 +112,36 @@ const user = (sessions, lang = 'en') => ({ profile: { name: 'Sam', goal: 'casual
     await p.goto(`${URL0}/call?scene=interview`); await p.waitForTimeout(2000);
     await p.getByText('Start the call').first().click(); await p.waitForTimeout(1500);
     check('"Start the call" opens the Pro page', at(p).startsWith('/pro') && /Rehearsal calls are part of Lango Pro/.test(await text(p)), at(p));
-    await p.goto(`${URL0}/home`); await p.waitForTimeout(2500);
-    await p.getByLabel('Turn on Lango in your next meeting').click(); await p.waitForTimeout(1500);
-    check('turning on the Live Coach opens the Pro page', at(p).startsWith('/pro') && /The Live Coach is part of Lango Pro/.test(await text(p)), at(p));
-    check('the Live Coach was not turned on', !/Live Coach is listening/.test(await text(p)));
     check('none of this called the server', calls.length === 0, calls);
     await ctx.close();
+
+    // Live Coach: 15 minutes a day on the free plan.
+    const d = new Date(); const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const used = await phone({ pro: { ...OVER, live: { day: today, sec: 900 } } });
+    await used.p.goto(`${URL0}/home`); await used.p.waitForTimeout(2500);
+    await used.p.locator(LIVE_ON).first().click(); await used.p.waitForTimeout(1500);
+    check("today's 15 minutes used: turning on the Live Coach opens the Pro page", at(used.p).startsWith('/pro') && /You have used your 15 free minutes of Live Coach for today/.test(await text(used.p)), at(used.p));
+    check('the Live Coach was not turned on', !/Live Coach is listening/.test(await text(used.p)));
+    await used.ctx.close();
+
+    const some = await phone({ pro: { ...OVER, live: { day: today, sec: 895 } } });
+    await some.p.addInitScript(() => { globalThis.__langoLivePartSec = 600; });
+    await some.p.goto(`${URL0}/home`); await some.p.waitForTimeout(2500);
+    await some.p.locator(LIVE_ON).first().click(); await some.p.waitForTimeout(2500);
+    check('5 seconds left today: the Live Coach turns on', /Live Coach is listening/.test(await text(some.p)), at(some.p));
+    await some.p.waitForTimeout(6500);
+    const after = await text(some.p);
+    check('and turns itself off when the minutes are used, saying why', !/Live Coach is listening/.test(after) && /You have used your 15 free minutes of Live Coach for today/.test(after), after.slice(0, 300));
+    const kept = await some.p.evaluate(() => JSON.parse(localStorage.getItem('lango:pro')).live);
+    check('the seconds it listened are counted', kept && kept.sec >= 900 && kept.sec < 910, kept);
+    await shot(some.p, 'live-coach-minutes-used');
+    await some.ctx.close();
+
+    const yesterday = await phone({ pro: { ...OVER, live: { day: '2026-01-01', sec: 900 } } });
+    await yesterday.p.goto(`${URL0}/home`); await yesterday.p.waitForTimeout(2500);
+    await yesterday.p.locator(LIVE_ON).first().click(); await yesterday.p.waitForTimeout(2500);
+    check('minutes used on another day do not count today', /Live Coach is listening/.test(await text(yesterday.p)), at(yesterday.p));
+    await yesterday.ctx.close();
   }
 
   console.log('3. Subscribing: account, payment page (faked), back, Pro is on');
