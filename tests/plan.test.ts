@@ -215,6 +215,8 @@ test('subscribe, confirm, manage, and a cancellation notice from Stripe', async 
     assert.equal(posts.length, 2);
     assert.equal(posts[1].body!.get('line_items[0][price_data][unit_amount]'), '18000');
     assert.equal(posts[1].body!.get('line_items[0][price_data][recurring][interval]'), 'year');
+    // The monthly page that was open is closed first, so the two cannot both be paid.
+    assert.ok(s.calls.some((x) => x.method === 'POST' && x.path === '/checkout/sessions/cs_test_abc123/expire'));
     // Anything that is not "year" is a month.
     await a.call({ action: 'checkout', token: a.token, email: a.email, period: 'forever' }, { origin: 'https://lango-ai-alpha.vercel.app' });
     assert.equal(s.calls.filter((x) => x.method === 'POST' && x.path === '/checkout/sessions').at(-1)!.body!.get('line_items[0][price_data][recurring][interval]'), 'month');

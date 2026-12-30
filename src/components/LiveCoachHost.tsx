@@ -30,7 +30,7 @@ export function LiveCoachBar() {
     return (
       <View style={[styles.bar, { paddingTop: insets.top + 6, paddingBottom: 6 }]} accessibilityLiveRegion="polite">
         <T size={13} color={colors.white} style={{ flex: 1 }}>{t(LIVE_LIMIT, { l: FREE_LIVE_MIN_PER_DAY })}</T>
-        <Pressable onPress={() => { tap(); setLive({ note: '' }); }} hitSlop={10} accessibilityRole="button" style={styles.off}>
+        <Pressable onPress={() => { tap(); setLive({ note: '' }); }} accessibilityRole="button" style={[styles.off, { minHeight: 44, minWidth: 44, alignItems: 'center' }]}>
           <T w="semibold" size={12} color={colors.white}>{t('Close')}</T>
         </Pressable>
       </View>

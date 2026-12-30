@@ -40,6 +40,15 @@ const viewOf = (): View => {
 };
 let view: View = { plan: state, on: PAYWALL_ON, ready: false, level: PAYWALL_ON ? 'free' : 'pro', daysLeft: 0, note: null, dateKnown: false };
 const emit = () => { view = viewOf(); listeners.forEach((l) => l()); };
+// The free days can end, or a note can become due, while the app stays open. Coming back to the app is when
+// that is looked at again: no timer, and screens are told only when something they show really changed.
+if (PAYWALL_ON && typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible' || !loaded) return;
+    const next = viewOf();
+    if (next.level !== view.level || next.daysLeft !== view.daysLeft || next.note !== view.note || next.dateKnown !== view.dateKnown) emit();
+  });
+}
 const persist = () => { AsyncStorage.setItem(KEY, JSON.stringify(state)).catch(() => {}); };
 
 export function loadPlan(): Promise<void> {

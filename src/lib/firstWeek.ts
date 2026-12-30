@@ -4,9 +4,9 @@
 import type { Learning, Session } from './types';
 
 export type FirstWeek = {
-  /** Times the learner spoke and was coached (a recording, a talk, or what the Live Coach heard). */
+  /** Recordings and conversations that were coached (a recording, a talk, or what the Live Coach heard). */
   recordings: number;
-  /** Minutes of those, rounded. */
+  /** Minutes of those, rounded: the length recorded, which for the Live Coach includes other people and pauses. */
   minutes: number;
   /** Corrections the coach gave in them (counted by the caller's `corrections`, in the app `mistakesIn` of skills.ts). */
   corrections: number;
@@ -19,7 +19,8 @@ export function firstWeek(sessions: Session[], learning: Learning | undefined, f
   const out: FirstWeek = { recordings: 0, minutes: 0, corrections: 0, answers: 0, right: 0 };
   let sec = 0;
   for (const s of sessions) {
-    if (s.createdAt < from || s.createdAt >= to || s.source === 'sample') continue;
+    if (s.createdAt < from) break; // stored newest first
+    if (s.createdAt >= to || s.source === 'sample') continue;
     out.corrections += corrections(s);
     if (s.source === 'text') continue;
     out.recordings += 1;

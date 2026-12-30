@@ -606,3 +606,18 @@ One run of `node scripts/perf/measure.cjs <dir> 3`: start bundle 663,819 bytes g
 198 ms, 10 s of recording 472 ms of script with 0 long tasks, stop to results 1,037 ms, memory 14.9 MB, 0 page errors.
 On 320 x 568 with six kinds of mistakes and a filler word the start button is on the first screen (tested with a
 seeded account, AI mocked). Not measured: a real phone, Safari with its toolbars, a screen reader.
+
+**Lango Pro, 30 December 2026 (yearly plan, member look, notes about the free days, Live Coach free minutes).**
+`node scripts/perf/measure.cjs <dir> 3` on the default build (paywall off), master `8b60be2` and this branch back
+to back on the same container, master / branch: start bundle 669,239 / 673,758 bytes gzip (budget 680,000; this
+change adds 4,519, mostly the new texts in five languages; **about 6,200 left**), start plus largest chunk
+739,839 / 746,776, cold load 3,527 / 3,366 ms, script while idle 17 / 16 ms in 6 s (budget 20), tab switch
+279 / 247 ms, Practice open 194 / 195 ms with 0 server calls and 0 recordings loaded, Learning records 247 /
+232 ms, 10 s of recording 742 / 593 ms of script (budget 650; the difference is the container, this change does
+not touch the recorder), stop to results 1,302 / 1,236 ms, heap 14.9 MB after, 0 page errors in both.
+`scripts/e2e/learning.cjs` 127 of 127, `scripts/e2e/layout.cjs` 420 of 420 on a paywall-on build,
+`scripts/e2e/pro.cjs` 54 of 54 (server and Stripe faked). The new states (plan picker, summary of the free days,
+member card, PRO mark, both Home notes) were also opened at 320 px in five languages with a scratch script: 30
+of 30 without sideways scrolling. Not tested: a real phone, Safari, the real Stripe, the free plan's 5-minute
+stop from start to end, the Live Coach's 15 minutes with a real microphone over real time (the test sets the
+count), and `santa-iphone.cjs` / `call-iphone.cjs` on this last change (their code was not touched).

@@ -150,7 +150,10 @@ export async function startCheckout({ id, email, origin, lang, period }) {
   }
   // A second tap, or a second device, within half an hour gets the same payment page, which can be paid once.
   const open = await kvGet(openKey(id));
-  if (open?.url && open.cents === cents && (open.interval || 'month') === interval && Date.now() - open.at < 30 * 60000) return { url: open.url };
+  const fresh = open?.url && Date.now() - open.at < 30 * 60000;
+  if (fresh && open.cents === cents && (open.interval || 'month') === interval) return { url: open.url };
+  // The other plan was picked after a payment page was opened: close that page first, so two cannot be paid.
+  if (fresh && open.session) await stripe(`/checkout/sessions/${open.session}/expire`, 'POST', {}).catch(() => {});
   const s = await stripe('/checkout/sessions', 'POST', {
     mode: 'subscription',
     client_reference_id: id,
@@ -165,7 +168,7 @@ export async function startCheckout({ id, email, origin, lang, period }) {
     cancel_url: `${origin}/pro?paid=no`,
   });
   if (!s.url) throw new BillingError('The payment service could not do that. Please try again.');
-  await kvSet(openKey(id), { url: s.url, at: Date.now(), cents, interval }).catch(() => {});
+  await kvSet(openKey(id), { url: s.url, at: Date.now(), cents, interval, session: OK_ID.test(String(s.id || '')) ? s.id : undefined }).catch(() => {});
   return { url: s.url };
 }
 

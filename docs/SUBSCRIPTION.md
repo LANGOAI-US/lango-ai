@@ -1,13 +1,13 @@
 # Lango Pro: the paid subscription
 
-A monthly subscription paid on Stripe's own page. It is **off** until it is turned on with the settings below:
+A subscription, by the month or by the year, paid on Stripe's own page. It is **off** until it is turned on with the settings below:
 without them nothing is locked and nothing about Pro is shown.
 
 ## The offer (all of it is in `src/lib/plan.ts`)
 
 | | Free plan | Lango Pro |
 | --- | --- | --- |
-| Price | 0 | `EXPO_PUBLIC_PRO_PRICE_USD` a month (default 19.99) |
+| Price | 0 | `EXPO_PUBLIC_PRO_PRICE_USD` a month (default 19.99), or `EXPO_PUBLIC_PRO_YEAR_USD` once a year (default 180, which is 15 a month; 0 removes the yearly plan) |
 | Recordings | 5 a day (`FREE_RECORDINGS_PER_DAY`), each up to 5 minutes (`FREE_RECORDING_MAX_SEC`) | no limit a day; one recording up to 12 minutes (6 on Safari), the size of one upload |
 | Practice of your own mistakes, records, progress | yes | yes |
 | Rehearsal as a call | no (text rehearsal is free) | yes |
@@ -18,6 +18,17 @@ Every new person gets `EXPO_PUBLIC_PRO_TRIAL_DAYS` days (default 7) with everyth
 without an account. People who already use Lango get the same days, counted from the first time they open
 the app after the paywall is turned on. Santa stays free.
 
+The Pro page offers the yearly plan first and says what it comes to for a month and how much less it is than
+twelve months ("Save 25%" is 24.96% rounded to the nearest whole number). The button and the line under it
+always name the amount that is really charged. A subscriber sees a dark and gold card instead of the offer,
+and a PRO mark on the profile; both need a subscription the server confirmed.
+
+Home shows one small note about the free days (`trialNote`): two days before they end, what the free plan has;
+on the last day and for a week after, an invitation to look back. That opens the Pro page with what the person
+really did in those days (`src/lib/firstWeek.ts`: recordings and conversations, minutes recorded, corrections,
+practice answers), counted from what is stored on the device, with nothing shown that cannot be counted. Each
+note is gone once closed or opened. Nothing here calls the server.
+
 ## Turning it on
 
 1. Make a Stripe account. In Stripe, turn on the **customer portal** (Settings, Billing, Customer portal),
@@ -25,7 +36,7 @@ the app after the paywall is turned on. Santa stays free.
 2. In Vercel, add these settings and deploy again:
    - `STRIPE_SECRET_KEY`: the secret key from Stripe (start with the test key, `sk_test_...`).
    - `EXPO_PUBLIC_PAYWALL=on`: shows Pro in the app and applies the free plan's limits.
-   - Optional: `EXPO_PUBLIC_PRO_PRICE_USD` (for example `24.99`) and `EXPO_PUBLIC_PRO_TRIAL_DAYS`.
+   - Optional: `EXPO_PUBLIC_PRO_PRICE_USD` (for example `24.99`), `EXPO_PUBLIC_PRO_YEAR_USD` and `EXPO_PUBLIC_PRO_TRIAL_DAYS`.
 3. In Stripe, add a webhook to `https://<the site>/api/account` for the events
    `checkout.session.completed`, `customer.subscription.updated` and `customer.subscription.deleted`.
    No signing secret is needed: Lango uses only the id of a notice and reads the event again from Stripe
@@ -60,6 +71,10 @@ changed for them in Stripe.
 - A retry of an old recording has the 5-minute length on the free plan but is not one of the 5 recordings a day.
 - The Pro page has a sentence for meetings (`/pro?from=meeting`) that nothing opens yet: the meetings feature is
   in another pull request.
+- If the yearly price on the server differs from the one the app was built with (a stale page, or the setting
+  changed without a new build), the button names the old amount and Stripe's page shows the real one.
+- Picking the other plan after a payment page was opened closes the first page at Stripe. A page opened by a
+  version from before this change cannot be closed that way.
 - Payment is on the website only. The phone store apps would need Apple's and Google's purchase systems, so
   there the paywall stays off.
 - Nothing here was run against the real Stripe. `tests/plan.test.ts` and `scripts/e2e/pro.cjs` use a fake.

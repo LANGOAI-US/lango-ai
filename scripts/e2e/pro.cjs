@@ -249,29 +249,29 @@ const user = (sessions, lang = 'en') => ({ profile: { name: 'Sam', goal: 'casual
 
     const early = await phone({ data: user([voice('a', 1000)]), pro: { firstSeen: Date.now() - 2 * DAY } });
     await early.p.goto(`${URL0}/home`); await early.p.waitForTimeout(2500);
-    check('with five days left Home shows no note', !/free days left/.test(await text(early.p)) && !/Your first week with Lango/.test(await text(early.p)));
+    check('with five days left Home shows no note', !/free days left/.test(await text(early.p)) && !/free days with Lango/.test(await text(early.p)));
     await early.ctx.close();
 
     // Two recordings of 9 seconds inside the free week (one correction each), and one from before it.
     const w = await phone({ data: user([voice('a', 1 * DAY), voice('b', 3 * DAY), voice('old', 20 * DAY)]), pro: { firstSeen: Date.now() - 7.5 * DAY } });
     await w.p.goto(`${URL0}/home`); await w.p.waitForTimeout(2500);
-    check('the week is over: Home invites to look back at it', /Your first week with Lango/.test(await text(w.p)));
+    check('the week is over: Home invites to look back at it', /Your 7 free days with Lango/.test(await text(w.p)));
     await shot(w.p, 'home-week');
-    await w.p.getByText('Your first week with Lango').click(); await w.p.waitForTimeout(2000);
+    await w.p.getByText('Your 7 free days with Lango').click(); await w.p.waitForTimeout(2000);
     t = await text(w.p);
-    check('it opens the summary on the Pro page', at(w.p).startsWith('/pro') && /Times you spoke/.test(t), at(w.p));
-    check('with the real numbers: 2 times spoken, 2 corrections (the older recording is not counted)', /\b2\s*\n?\s*Times you spoke/.test(t) && /\b2\s*\n?\s*Corrections you got/.test(t), t.slice(0, 600));
+    check('it opens the summary on the Pro page', at(w.p).startsWith('/pro') && /Recordings and conversations/.test(t), at(w.p));
+    check('with the real numbers: 2 times spoken, 2 corrections (the older recording is not counted)', /\b2\s*\n?\s*Recordings and conversations/.test(t) && /\b2\s*\n?\s*Corrections you got/.test(t), t.slice(0, 600));
     check('and Pro is offered under it', /Subscribe for|Create an account to subscribe/.test(t));
     check('the summary asked nothing of the server', w.calls.length === 0, w.calls);
     await shot(w.p, 'pro-week');
     await w.p.goto(`${URL0}/home`); await w.p.waitForTimeout(2000);
-    check('once opened, the invitation is gone from Home', !/Your first week with Lango/.test(await text(w.p)));
+    check('once opened, the invitation is gone from Home', !/free days with Lango/.test(await text(w.p)));
     await w.ctx.close();
 
     const none = await phone({ pro: { firstSeen: Date.now() - 7.5 * DAY } });
     await none.p.goto(`${URL0}/pro?from=week`); await none.p.waitForTimeout(2000);
     t = await text(none.p);
-    check('someone who recorded nothing is told so, with no numbers made up', /You did not record this week/.test(t) && !/Times you spoke/.test(t), t.slice(0, 300));
+    check('someone who recorded nothing is told so, with no numbers made up', /You did not record in your free days/.test(t) && !/Recordings and conversations/.test(t), t.slice(0, 300));
     await none.ctx.close();
   }
 

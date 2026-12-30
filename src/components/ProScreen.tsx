@@ -1,11 +1,11 @@
 // The Lango Pro page. Says only what is true: what the free plan has, what Pro adds, the price that will
 // really be charged, and that paying happens on Stripe's page. Opening the page calls nothing; the server is
 // asked only after a tap, or once when the person comes back from the payment page.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Linking, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
+import { Redirect, useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import { Button, Card, Header, Screen, T, fmtDay, tap } from './ui';
 import { proCheckout, proConfirm, proPortal, proRefresh, useAccount } from '@/lib/account';
 import { FriendlyError } from '@/lib/api';
@@ -44,7 +44,7 @@ export function ProScreen() {
   const navigation = useNavigation<any>();
   const { paid, from } = useLocalSearchParams<{ paid?: string; from?: string }>();
   const { account, loaded } = useAccount();
-  const { plan, level, daysLeft: left, ready, dateKnown } = usePlan();
+  const { plan, level, daysLeft: left, ready, dateKnown, on } = usePlan();
   // Back from the payment page: the page opens already waiting for the answer (or saying nothing was paid).
   const [busy, setBusy] = useState(() => !!paid && paid !== 'no');
   const [msg, setMsg] = useState<{ text: string; good?: boolean; again?: boolean } | null>(() => (paid === 'no' ? { text: 'No payment was made.' } : null));
@@ -62,7 +62,7 @@ export function ProScreen() {
   // The moment Pro is activated: the member card comes in once, gently.
   const [pop] = useState(() => new Animated.Value(1));
   const welcomed = !!msg?.good;
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!welcomed) return;
     tap('success');
     pop.setValue(0);
@@ -118,18 +118,23 @@ export function ProScreen() {
     }
   }
 
-  const isPro = level === 'pro';
+  // With the paywall off everything is open to everyone and nobody is a member: the member card is only for a
+  // subscription the server confirmed.
+  const isPro = on && level === 'pro';
   const status = isPro
     ? (server?.until && dateKnown ? t(server.renews === false ? 'Lango Pro is on until {date}. It will not renew.' : 'Lango Pro is on. It renews on {date}.', { date: fmtDay(server.until) }) : t('Lango Pro is on.'))
     : level === 'trial'
       ? (left === 1 ? t('Your last free day. Everything is open today.') : t('{n} free days left. Everything is open until then.', { n: left }))
       : TRIAL_DAYS > 0 ? t('Your {n} free days are over. You are on the free plan.', { n: TRIAL_DAYS }) : t('You are on the free plan.');
 
+  // With the paywall off there is no Pro to show (someone typed the address).
+  if (!on) return <Redirect href="/home" />;
+
   return (
     <Screen edges={['top', 'bottom']}>
       <Header title={t('Lango Pro')} onBack={() => (router.canGoBack() ? router.back() : router.replace('/profile'))} />
       <ScrollView contentContainerStyle={styles.page}>
-        {isPro ? (
+        {!ready ? <View style={{ minHeight: 220 }} /> : isPro ? (
           /* A subscriber's own card: dark and gold, different from everything a free account sees. */
           <Animated.View style={{ opacity: pop, transform: [{ scale: pop.interpolate({ inputRange: [0, 1], outputRange: [0.94, 1] }) }] }}>
             <LinearGradient colors={['#2B3050', colors.ink, '#12141F']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.hero, styles.member]}>
@@ -157,20 +162,20 @@ export function ProScreen() {
               <T w="extrabold" size={40} color={colors.white} style={{ lineHeight: 46 }}>{yearly ? yearMonth : price}</T>
               <T w="semibold" size={16} color={colors.white} style={{ marginBottom: 7 }}>{t('a month')}</T>
             </View>
-            <T size={13} color={colors.white} style={{ marginTop: 4 }}>{yearly ? `${t('{price} billed once a year', { price: yearPrice })}. ` : ''}{t('Cancel any time.')}</T>
+            <T size={13} color={colors.white} style={{ marginTop: 4 }}>{yearly ? t('{price} billed once a year', { price: yearPrice }) : t('Cancel any time.')}</T>
           </LinearGradient>
         )}
 
         {week ? (
           <Card style={{ marginTop: 14 }}>
-            <T w="bold" size={17} accessibilityRole="header">{t('Your first week with Lango')}</T>
+            <T w="bold" size={17} accessibilityRole="header">{t('Your {n} free days with Lango', { n: TRIAL_DAYS })}</T>
             {week.recordings + week.answers + week.corrections === 0 ? (
-              <T size={14} color={colors.inkSoft} style={{ marginTop: 6, lineHeight: 20 }}>{t('You did not record this week. One recording of 30 seconds is enough to start.')}</T>
+              <T size={14} color={colors.inkSoft} style={{ marginTop: 6, lineHeight: 20 }}>{t('You did not record in your free days. One recording of 30 seconds is enough to start.')}</T>
             ) : (
               <>
                 <View style={styles.tiles}>
-                  <Tile n={String(week.recordings)} label={t('Times you spoke')} />
-                  {week.minutes ? <Tile n={String(week.minutes)} label={t('Minutes spoken')} /> : null}
+                  <Tile n={String(week.recordings)} label={t('Recordings and conversations')} />
+                  {week.minutes ? <Tile n={String(week.minutes)} label={t('Minutes recorded')} /> : null}
                   <Tile n={String(week.corrections)} label={t('Corrections you got')} />
                   {week.answers ? <Tile n={ltr(`${week.right}/${week.answers}`)} label={t('Practice answers right')} /> : null}
                 </View>
