@@ -63,7 +63,7 @@ Images are in `store/images`.
 > Use the app in English, Arabic, French, Spanish or German, and the coach explains your mistakes in that language. In Arabic, the whole app reads right to left.
 >
 > PRIVATE BY DESIGN
-> No account and no ads. Your history stays on your phone. Recordings are used only to create your feedback and are not kept on our servers.
+> No account needed and no ads. Your history stays on your phone unless you choose to create an account to keep it across devices. Recordings are used only to create your feedback and are not kept on our servers.
 >
 > Lango gives practice feedback made by AI. It can make mistakes, so use it as a coach, not as an official language test.
 
@@ -92,12 +92,15 @@ Images are in `store/images`.
 
 **App Review notes** (paste into "Notes" in App Review Information)
 
-> No login is needed. To see a complete result without speaking, tap "Just looking? See a sample analysis" on the first screen.
-> To test voice: open the Record tab, tap the mic, agree to the AI data prompt, and speak for about 10 seconds. The result opens automatically and the improved answer is read aloud (switch "Voice on/off" on the result screen).
-> The app sends the recording or typed text to our AI services (Groq, Nebius and Shelled AI) only after the user agrees. Nothing is stored on our servers. History stays on the device and can be erased in Profile.
+> No login is needed. An account is optional (Profile): it only keeps practice results across devices, and it can be deleted in the app on the same page ("Delete account").
+> To see a complete result without speaking, tap "Just looking? See a sample analysis" on the first screen.
+> To test voice: open the Record screen, tap the mic, agree to the AI data prompt, and speak for about 10 seconds. The result opens automatically.
+> The app sends the recording or typed text to our AI services (Groq, Nebius and Shelled AI) only after the user agrees in the app. Our server does not keep audio. History stays on the device (and with the optional account) and can be erased in Profile.
+> Background audio: the optional Live Coach is off until the user turns it on with a tap, and off again every time the app is closed. While it is on, a bar stays on screen on every page with a button to turn it off, and the app keeps recording if the screen locks so a real conversation is not cut. Nothing records in the background unless the user turned Live Coach on.
+> Practice calls (rehearsals): after the user taps Call, the microphone opens on their turn and closes after a silence. The person on screen is a cartoon labelled AI, and the voice is an AI voice.
+> Voice recognition (optional, off by default): if the user agrees on the My voice page, a voiceprint is made so only their own sentences are coached. It is stored on the device only and can be deleted on that page.
 > The optional "Coach me over iMessage" card opens Messages with our coaching number; the app itself does not read messages.
-> The app language (English, Arabic, French, Spanish or German) can be changed in Profile > App language or on the first screen. In Arabic the layout is right to left.
-> The language being practiced (English, Arabic, French, Spanish or German) is chosen on the first screen, on Practice, or in Profile > Language to practice.
+> The app language and the language being practiced (English, Arabic, French, Spanish or German) can be changed on the first screen or in Profile. In Arabic the layout is right to left.
 
 ## Arabic listing (العربية)
 
@@ -159,7 +162,7 @@ The app now works fully in Arabic, so add an Arabic version of the store page to
 > استخدم التطبيق بالعربية أو الإنجليزية أو الفرنسية أو الإسبانية أو الألمانية، ويشرح لك المدرّب أخطاءك بهذه اللغة. بالعربية يُعرض التطبيق كاملاً من اليمين إلى اليسار.
 >
 > خصوصيتك أولاً
-> بدون حساب وبدون إعلانات. يبقى سجلّك على هاتفك. تُستخدم التسجيلات فقط لإعداد ملاحظاتك، ولا نحتفظ بها على خوادمنا.
+> لا تحتاج إلى حساب ولا توجد إعلانات. يبقى سجلّك على هاتفك، إلا إذا اخترت إنشاء حساب لحفظه على أجهزتك الأخرى. تُستخدم التسجيلات فقط لإعداد ملاحظاتك، ولا نحتفظ بها على خوادمنا.
 >
 > يقدّم Lango ملاحظات تدريبية من إعداد الذكاء الاصطناعي، وقد يخطئ أحياناً. استخدمه كمدرّب، وليس كاختبار رسمي للغة الإنجليزية.
 
@@ -181,8 +184,13 @@ The app now works fully in Arabic, so add an Arabic version of the store page to
 ### Apple: App Privacy
 
 - Data Used to Track You: **None**
-- Data Linked to You: **Contact Info: Email Address**, only when someone adds it to a feedback message, for **App Functionality** (replying to them)
-- Data Not Linked to You: **User Content: Audio Data** and **User Content: Other User Content**, both for **App Functionality**
+- Data Linked to You (only for people who create the optional account, or add an email to a feedback message):
+  - **Contact Info: Email Address**, for **App Functionality**
+  - **User Content: Other User Content** (practice results: transcripts, scores and feedback kept with the account), for **App Functionality**
+- Data Not Linked to You:
+  - **User Content: Audio Data** (recordings sent to create feedback, not kept on our server), for **App Functionality**
+  - **User Content: Other User Content** (typed text sent for feedback), for **App Functionality**
+  - **Identifiers: Device ID** (the push notification token, only if notifications are turned on), for **App Functionality**
 
 ## Ratings and audience
 

@@ -49,7 +49,10 @@ Google needs the first bundle uploaded by hand. After that, Claude can upload ne
    ```
 
    This creates the app in App Store Connect if it does not exist yet. The build then appears in TestFlight, where you can install it on your iPhone.
-4. **In App Store Connect:**
+4. **Test it on a real iPhone first.** Install the build from the TestFlight app and try recording, a practice
+   call, Live Coach with the screen locked, and notifications. The iPhone app has never run on a real phone
+   before this build, so do not send it for review until this test is done.
+5. **In App Store Connect:**
    - Fill in the listing, App Privacy and age rating from `LISTING.md`.
    - Upload the screenshots, pick the build, paste the App Review notes, and submit for review.
 
