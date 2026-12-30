@@ -53,6 +53,12 @@ async function readList(name) {
   return ids;
 }
 
+/** Every model each provider lists (ids only), for choosing VISION_MODELS. */
+export async function listedModels() {
+  const names = Object.keys(PROVIDERS).filter((n) => PROVIDERS[n].key());
+  return Object.fromEntries(await Promise.all(names.map(async (n) => [n, [...((await available(n)) || [])]])));
+}
+
 /** The models to try, in order: the named ones the provider still has, then the image models it lists. */
 export async function visionModels() {
   const names = Object.keys(PROVIDERS).filter((n) => PROVIDERS[n].key());
@@ -70,6 +76,10 @@ export async function visionModels() {
   return out;
 }
 
+// How each model did the last time it was tried here: names and status codes only, for checking setup.
+export const lastTried = new Map();
+const note = (c, how) => lastTried.set(`${c.name}:${c.model}`, `${how} ${new Date().toISOString().slice(0, 16)}`);
+
 export const visionReady = () => Object.values(PROVIDERS).some((p) => p.key());
 
 const PROMPT = `You draw simple cartoon avatars. Look at the photo of one person and choose the avatar parts that match them best.
@@ -84,7 +94,8 @@ Reply with JSON only, no other text:
 Describe only what you can see. Do not guess anything about the person beyond these parts, and never describe or name them.`;
 
 function parse(text) {
-  const t = String(text || '').replace(/```(?:json)?/g, '');
+  // Some image models think out loud first (<think>...</think>): only what comes after is the answer.
+  const t = String(text || '').replace(/<think>[\s\S]*?(<\/think>|$)/gi, '').replace(/```(?:json)?/g, '');
   try { return JSON.parse(t); } catch {}
   const a = t.indexOf('{');
   const b = t.lastIndexOf('}');
@@ -114,7 +125,8 @@ export async function partsFromPhoto(image, { budgetMs = 40000 } = {}) {
         body: JSON.stringify({
           model: c.model,
           temperature: 0.1,
-          max_tokens: 200,
+          // Room for a model that reasons before it answers; the answer itself is a few lines of JSON.
+          max_tokens: 1500,
           messages: [{ role: 'user', content: [{ type: 'text', text: PROMPT }, { type: 'image_url', image_url: { url: image } }] }],
         }),
       }, Math.min(25000, left));
@@ -122,15 +134,20 @@ export async function partsFromPhoto(image, { budgetMs = 40000 } = {}) {
         // Only the status: the error text can repeat the request.
         lastErr = new Error(`vision ${c.name} ${r.status}`);
         tried.push(`${c.name}:${c.model} ${r.status}`);
+        note(c, String(r.status));
         continue;
       }
       const data = await r.json();
-      const json = parse(data?.choices?.[0]?.message?.content);
-      if (!json) { lastErr = new Error(`vision ${c.name}: no json`); tried.push(`${c.name}:${c.model} no json`); continue; }
+      const msg = data?.choices?.[0]?.message;
+      // The answer, or, from a model that put everything in its reasoning, the JSON at the end of it.
+      const json = parse(msg?.content) || parse(msg?.reasoning_content) || parse(msg?.reasoning);
+      if (!json) { lastErr = new Error(`vision ${c.name}: no json`); tried.push(`${c.name}:${c.model} no json`); note(c, `no json (${String(data?.choices?.[0]?.finish_reason || '')})`); continue; }
+      note(c, 'ok');
       return { parts: json, face: json.face !== false, model: `${c.name}:${c.model}` };
     } catch (e) {
       lastErr = e;
       tried.push(`${c.name}:${c.model} ${e?.name === 'AbortError' ? 'timeout' : 'error'}`);
+      note(c, e?.name === 'AbortError' ? 'timeout' : 'error');
     }
   }
   throw Object.assign(lastErr || new Error('vision failed'), { tried });
