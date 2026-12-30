@@ -25,14 +25,26 @@ const never = () => () => {};
 /** The same for components. False in a page prepared ahead of the browser, so both draw the same first. */
 export const useCanFloat = () => useSyncExternalStore(never, canFloat, () => false);
 
+const listeners = new Set<() => void>();
+const tell = () => listeners.forEach((f) => f());
+const subscribe = (f: () => void) => { listeners.add(f); return () => { listeners.delete(f); }; };
+
+// Meeting mode: the Live Coach was turned on from the meeting card. It ends when the coach is turned off, from anywhere.
+let meeting = false;
+let watching = false;
+const inMeeting = () => meeting;
+export const useMeeting = () => useSyncExternalStore(subscribe, inMeeting, () => false);
+export function setMeeting(on: boolean) {
+  if (!watching) { watching = true; onLive(() => { if (!getLive().on && meeting) { meeting = false; tell(); } }); }
+  if (meeting === on) return;
+  meeting = on;
+  tell();
+}
+
 let win: Window | null = null;
 let opening: Promise<boolean> | null = null;
 let stop: (() => void) | null = null;
-const listeners = new Set<() => void>();
-const tell = () => listeners.forEach((f) => f());
 const isOpen = () => !!win;
-const subscribe = (f: () => void) => { listeners.add(f); return () => { listeners.delete(f); }; };
-
 /** Whether the small window is open right now. */
 export const useFloat = () => useSyncExternalStore(subscribe, isOpen, isOpen);
 
