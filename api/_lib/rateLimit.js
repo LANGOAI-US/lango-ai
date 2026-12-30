@@ -19,6 +19,8 @@ export const LIMITS = {
   mirror: 10,
   plan: 30,
   account: 30,
+  // Notices from Stripe about subscriptions; they all come from Stripe's few addresses.
+  billing: 300,
   feedback: 10,
   // "Someone new started Lango" notices to the team (see api/feedback.js).
   joined: 20,
