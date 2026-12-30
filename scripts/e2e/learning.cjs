@@ -157,6 +157,12 @@ const since = (i) => mock.calls.slice(i);
   await p.getByRole('button', { name: 'Flip the card' }).first().click();
   await until(p, /SAY IT LIKE THIS/);
   check('one tap flips the card in place: the same page, with nothing sent', /\/mistakes/.test(p.url()) && /Now say it with me/.test(await text(p)) && since(mark).length === 0, [p.url(), since(mark)]);
+  t = await text(p);
+  check('the mirror has not grown before anything was said right, and says how it will', /Your mirror grows with you/.test(t) && /Say one of your mistakes right and your mirror starts to grow/.test(t) && !/Stage \d/.test(t), t.slice(-700));
+  await p.getByText('Museum of old mistakes', { exact: true }).first().click();
+  await until(p, /No longer made/);
+  t = await text(p);
+  check('the museum is empty and says so: nothing is put there that was not mastered', /\/museum/.test(p.url()) && /Nothing here yet/.test(t) && !/Gone since/.test(t) && since(mark).length === 0, [t.slice(0, 400), since(mark)]);
   // A small phone, six kinds of mistakes and a filler word that was heard most often.
   {
     const G = [['tense', 'Yesterday I go to school', 'Yesterday I went to school'], ['preposition', 'I am good in maths', 'I am good at maths'], ['agreement', 'We was playing football', 'We were playing football'], ['article', 'I bought new car', 'I bought a new car'], ['structure', 'I like very much pizza', 'I like pizza very much'], ['expression', 'I am agree with you', 'I agree with you']];

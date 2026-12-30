@@ -9,7 +9,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter } from 'expo-router';
 import { T, tap } from './ui';
 import { MirrorBuddy, useMirror } from './MirrorBuddy';
-import type { MirrorDay } from '@/lib/mirrorDay';
+import { growth, type MirrorDay } from '@/lib/mirrorDay';
 import { colors, radius, shadow } from '@/lib/theme';
 import { dirIcon } from '@/lib/i18n';
 import { useT } from '@/lib/useT';
@@ -27,7 +27,7 @@ export function MirrorMessage({ day, cheer }: { day: MirrorDay; cheer?: number }
   return (
     <View style={styles.card}>
       <View style={styles.row}>
-        <MirrorBuddy size={72} cheer={cheer} onPress={toMirror} label={t('My mirror')} ring={colors.brandSoft} />
+        <MirrorBuddy size={72} cheer={cheer} stage={growth(day.saidRight).stage} onPress={toMirror} label={t('My mirror')} ring={colors.brandSoft} />
         <View style={styles.bubble}>
           <View style={styles.tail} />
           <T w="semibold" size={12} color={colors.inkSoft}>{when}</T>

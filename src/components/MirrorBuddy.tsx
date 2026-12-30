@@ -6,6 +6,7 @@
 // The drawing (CallCharacter) loads as its own file, after the page, so it is never part of the first download.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Platform, Pressable, StyleSheet, View } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useIsFocused } from 'expo-router';
 import { T } from './ui';
 import type { CallMood } from './CallCharacter';
@@ -38,7 +39,7 @@ export function useMirror(): { made: boolean; voice: VoiceKey | undefined } {
   }, [raw]);
 }
 
-export function MirrorBuddy({ size = 64, mood = 'idle', line, lineKey, echo, cheer = 0, ai, ring = colors.white, onPress, label }: {
+export function MirrorBuddy({ size = 64, mood = 'idle', line, lineKey, echo, cheer = 0, ai, ring = colors.white, onPress, label, stage = 0, still }: {
   size?: number;
   mood?: CallMood;
   /** The AI line being said right now and its speech key, for the mouth. */
@@ -53,13 +54,17 @@ export function MirrorBuddy({ size = 64, mood = 'idle', line, lineKey, echo, che
   ring?: string;
   onPress?: () => void;
   label?: string;
+  /** How far the mirror has grown (`growth` in src/lib/mirrorDay.ts): from 1 on, a small gold star with the number. */
+  stage?: number;
+  /** A second face on the same page stays still. */
+  still?: boolean;
 }) {
   const { profile } = useStore();
   const face = useFace();
   const focused = useIsFocused();
   // On phones the face stops moving while another screen covers it. In a browser a hidden screen's CSS animations
   // cost nothing, so the drawing is left alone there instead of being redrawn at every change of tab.
-  const reduced = useReducedMotion() || (Platform.OS !== 'web' && !focused);
+  const reduced = useReducedMotion() || !!still || (Platform.OS !== 'web' && !focused);
   const mirrorRaw = profile?.mirror;
   const saved = useMemo(() => mirrorOf(mirrorRaw), [mirrorRaw]);
   // As everywhere the mirror is drawn: the gender chosen on My mirror, else the one of its voice.
@@ -97,6 +102,7 @@ export function MirrorBuddy({ size = 64, mood = 'idle', line, lineKey, echo, che
           </View>
         ) : null}
       </View>
+      {stage > 0 ? <View style={styles.star}><Ionicons name="star" size={9} color="#7A5200" /><T w="bold" size={9} color="#7A5200">{stage}</T></View> : null}
       {ai ? <View style={styles.ai}><T w="bold" size={9} color={colors.white}>AI</T></View> : null}
     </Animated.View>
   );
@@ -111,5 +117,6 @@ export function MirrorBuddy({ size = 64, mood = 'idle', line, lineKey, echo, che
 const styles = StyleSheet.create({
   frame: { borderWidth: 3, backgroundColor: colors.white },
   in: { flex: 1, overflow: 'hidden' },
+  star: { position: 'absolute', left: -4, bottom: -2, flexDirection: 'row', alignItems: 'center', gap: 1, backgroundColor: '#FFD66B', borderRadius: 7, paddingHorizontal: 4, paddingVertical: 1, borderWidth: 1.5, borderColor: colors.white },
   ai: { position: 'absolute', right: -4, bottom: -2, backgroundColor: colors.ink, borderRadius: 7, paddingHorizontal: 5, paddingVertical: 1, borderWidth: 1.5, borderColor: colors.white },
 });

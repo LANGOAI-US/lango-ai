@@ -19,9 +19,10 @@ import { Button, T, tap } from './ui';
 import { SkillRow } from './SkillCard';
 import { FadeIn } from './FadeIn';
 import { useMirrorDay } from '@/lib/useMirrorDay';
+import { MirrorBuddy } from './MirrorBuddy';
 import { MistakeCard, type CardStage } from './MistakeCard';
 import { useCelebration } from './Celebration';
-import { daysAgo } from '@/lib/mirrorDay';
+import { daysAgo, growth } from '@/lib/mirrorDay';
 import { stopClip } from '@/lib/clips';
 import { stopSpeaking } from '@/lib/voice';
 import { useReducedMotion } from '@/lib/useReducedMotion';
@@ -160,12 +161,17 @@ export default function MistakesHub() {
   useEffect(() => () => { stopClip(); stopSpeaking(); }, []);
   // Another card of the week, in place. Never while the mic is on.
   const show = (k: number) => { if (micOn) return; tap(); stopClip(); stopSpeaking(); setAt(k); scroller.current?.scrollTo({ y: 0, animated: !reduced }); };
+  // The mirror grows with every mistake said right at least once (never by itself). When that happens on this
+  // visit, it says so.
+  const mirrorGrowth = growth(day.saidRight);
+  const [stageAtOpen] = useState(mirrorGrowth.stage);
+  const left = mirrorGrowth.need - mirrorGrowth.have;
   const ago = example ? daysAgo(example.at, now) : 0;
   const mirrorSays = stage === 'fix' ? t('Now say it with me.')
     : stage === 'listening' ? t("I'm listening.")
     : stage === 'checking' ? t('Checking...')
     : stage === 'almost' ? t('Almost there. Try once more.')
-    : stage === 'fixed' ? t('Yes! You fixed it.')
+    : stage === 'fixed' ? t(mirrorGrowth.stage > stageAtOpen ? 'Yes! You fixed it. I just grew.' : 'Yes! You fixed it.')
     : ago === 0 ? t('You said this today. Say it better now?') : ago === 1 ? t('You said this yesterday. Say it better today?') : t('You said this {n} days ago. Say it better today?', { n: ago });
   // The report is closed until it is asked for, unless there is no sentence to open with (only filler words).
   const [asked, setAsked] = useState(false);
@@ -247,7 +253,7 @@ export default function MistakesHub() {
                     <View style={styles.sayTail} />
                   </View>
                   <Animated.View style={{ transform: [{ translateX: shake }] }}>
-                    <MistakeCard key={cur.id} skill={cur} example={example} now={now} inDeck queueNext={at < deckCards.length - 1 ? () => show(at + 1) : undefined} onRight={() => celebrate()} onMic={cardMic} onStage={setStage} />
+                    <MistakeCard key={cur.id} skill={cur} example={example} now={now} inDeck queueNext={at < deckCards.length - 1 ? () => show(at + 1) : undefined} onRight={() => celebrate()} onMic={cardMic} onStage={setStage} mirrorStage={mirrorGrowth.stage} />
                   </Animated.View>
                   {deckCards.length > 1 ? (
                     <View style={styles.dots} accessible accessibilityLabel={t('Card {i} of {n}', { i: at + 1, n: deckCards.length })}>
@@ -272,6 +278,26 @@ export default function MistakesHub() {
                   ) : null}
 
                   {pause}
+
+                  {/* What fixing them gives: the mirror grows, and the mistakes no longer made are kept in the museum. Real counts only. */}
+                  <Pressable onPress={() => { tap(); router.push('/museum'); }} accessibilityRole="button" accessibilityLabel={`${t('Your mirror grows with you')}. ${t('Stage {n}', { n: mirrorGrowth.stage })}. ${t('Museum of old mistakes')}`} style={({ pressed }) => [styles.card, styles.grow, { opacity: pressed ? 0.9 : 1 }]}>
+                    <MirrorBuddy size={Math.min(76, 48 + mirrorGrowth.stage * 5)} stage={mirrorGrowth.stage} still ring="#FFE29A" />
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <T w="bold" size={15}>{t('Your mirror grows with you')}</T>
+                      {day.saidRight ? (
+                        <T size={12} color={colors.inkSoft} style={{ marginTop: 1 }}>{t('Stage {n}', { n: mirrorGrowth.stage })} · {day.saidRight === 1 ? t('1 mistake said right') : t('{n} mistakes said right', { n: day.saidRight })}</T>
+                      ) : (
+                        <T size={12} color={colors.inkSoft} style={{ marginTop: 1 }}>{t('Say one of your mistakes right and your mirror starts to grow.')}</T>
+                      )}
+                      <View style={styles.growBar}><View style={[styles.growFill, { width: `${Math.round((mirrorGrowth.have / mirrorGrowth.need) * 100)}%` }]} /></View>
+                      <T size={12} color={colors.inkSoft}>{left === 1 ? t('1 more to the next stage') : t('{n} more to the next stage', { n: left })}</T>
+                      <View style={styles.museum}>
+                        <Ionicons name="ribbon" size={14} color={colors.brand} />
+                        <T w="semibold" size={13} color={colors.brand} style={{ flexShrink: 1 }}>{t('Museum of old mistakes')}{day.mastered ? ` · ${day.mastered}` : ''}</T>
+                        <Ionicons name={dirIcon('chevron-forward')} size={14} color={colors.brand} />
+                      </View>
+                    </View>
+                  </Pressable>
 
                   {/* After the practice: how the mistakes are spread, as one bar. The whole truth, every mistake counted, is one tap away. */}
                   <Pressable onPress={() => { tap(); setAsked((v) => !v); }} accessibilityRole="button" accessibilityState={{ expanded: asked }} aria-expanded={asked} style={({ pressed }) => [styles.reportRow, { opacity: pressed ? 0.85 : 1 }]}>
@@ -375,6 +401,10 @@ const styles = StyleSheet.create({
   chipRow: { marginHorizontal: -20, marginTop: 8, flexGrow: 0 },
   chips: { flexDirection: 'row', gap: 8, paddingHorizontal: 20 },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 0, minHeight: 44, paddingHorizontal: 12, borderRadius: radius.pill, backgroundColor: colors.card, borderWidth: 2, borderColor: 'transparent' },
+  grow: { flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 16 },
+  growBar: { height: 8, borderRadius: 4, backgroundColor: colors.line, overflow: 'hidden', marginTop: 8, marginBottom: 4 },
+  growFill: { height: 8, borderRadius: 4, backgroundColor: '#F5B301' },
+  museum: { flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 32, marginTop: 4 },
   won: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6, paddingHorizontal: 12, paddingVertical: 10, borderRadius: radius.md, backgroundColor: colors.goodSoft },
   reportRow: { marginTop: 22, padding: 14, borderRadius: radius.lg, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line },
   // What the mirror says, right over its face on the card.

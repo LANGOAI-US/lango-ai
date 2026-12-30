@@ -73,7 +73,7 @@ export function Heard({ words, size = 15 }: { words: HeardWord[]; size?: number 
 /** Where the learner is on a card, for a screen that talks along with it. */
 export type CardStage = 'said' | 'fix' | 'listening' | 'checking' | 'almost' | 'fixed';
 
-export function MistakeCard({ skill, example, now, queueNext, onRight, micLocked, onMic, inDeck, onStage }: {
+export function MistakeCard({ skill, example, now, queueNext, onRight, micLocked, onMic, inDeck, onStage, mirrorStage }: {
   skill: Skill;
   example: SkillExample;
   now: number;
@@ -89,6 +89,8 @@ export function MistakeCard({ skill, example, now, queueNext, onRight, micLocked
   inDeck?: boolean;
   /** Tells the screen where the learner is on the card. */
   onStage?: (stage: CardStage) => void;
+  /** How far the learner's mirror has grown, for the star on its frame. */
+  mirrorStage?: number;
 }) {
   const router = useRouter();
   const { sessions, profile, patchProfile, recordSkill, keepWhy } = useStore();
@@ -207,7 +209,7 @@ export function MistakeCard({ skill, example, now, queueNext, onRight, micLocked
       <View style={styles.deckNear} />
       <Card style={styles.card}>
         <View style={styles.buddy}>
-          <MirrorBuddy size={BUDDY} mood={buddyMood} line={saying ? example.fix : undefined} lineKey={aiId} echo={take.recording ? take.level : undefined} cheer={(side === 'fix' ? 1 : 0) + tries.length} ai ring={side === 'said' ? colors.grammarSoft : passed ? colors.good : colors.brandSoft} />
+          <MirrorBuddy size={BUDDY} mood={buddyMood} line={saying ? example.fix : undefined} lineKey={aiId} echo={take.recording ? take.level : undefined} cheer={(side === 'fix' ? 1 : 0) + tries.length} stage={mirrorStage} ai ring={side === 'said' ? colors.grammarSoft : passed ? colors.good : colors.brandSoft} />
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <View style={[styles.tag, { backgroundColor: side === 'said' ? colors.grammarSoft : passed ? colors.goodSoft : last ? colors.fillerSoft : colors.goodSoft }]}>

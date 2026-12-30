@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { FOCUS, daysAgo, mirrorDay } from '../src/lib/mirrorDay.ts';
+import { FOCUS, daysAgo, growth, mirrorDay, museum } from '../src/lib/mirrorDay.ts';
 import { priority, statusOf } from '../src/lib/skills.ts';
 import type { Skill } from '../src/lib/types.ts';
 
@@ -15,7 +15,7 @@ const skill = (id: string, o: Partial<Skill> = {}): Skill => ({
 
 test('nothing saved: no sentence and nothing invented', () => {
   const d = mirrorDay([], 'en', NOW, rank);
-  assert.deepEqual(d, { focus: [], today: null, rightThisWeek: 0, mastered: 0 });
+  assert.deepEqual(d, { focus: [], today: null, rightThisWeek: 0, mastered: 0, saidRight: 0 });
   assert.equal(mirrorDay(undefined, 'en', NOW, rank).today, null);
 });
 
@@ -51,4 +51,30 @@ test('days are counted by the calendar, not by 24 hours', () => {
   assert.equal(daysAgo(lateYesterday, NOW), 1);
   assert.equal(daysAgo(NOW - 3600000, NOW), 0);
   assert.equal(daysAgo(NOW + DAY, NOW), 0);
+});
+
+test('the mirror grows only with mistakes really said right: stages at 1, 3, 6 and 10', () => {
+  assert.deepEqual(growth(0), { stage: 0, have: 0, need: 1 });
+  assert.deepEqual(growth(1), { stage: 1, have: 0, need: 2 });
+  assert.deepEqual(growth(2), { stage: 1, have: 1, need: 2 });
+  assert.deepEqual(growth(3), { stage: 2, have: 0, need: 3 });
+  assert.deepEqual(growth(5), { stage: 2, have: 2, need: 3 });
+  assert.deepEqual(growth(6), { stage: 3, have: 0, need: 4 });
+  assert.equal(growth(10).stage, 4);
+  assert.equal(growth(-3).stage, 0);
+  assert.equal(growth(NaN).stage, 0);
+  const list = [skill('a', { right: 2 }), skill('b', { usedRight: 1 }), skill('c'), skill('fr', { target: 'fr', right: 4 })];
+  assert.equal(mirrorDay(list, 'en', NOW, rank).saidRight, 2);
+});
+
+test('the museum holds only mastered mistakes, and shows the ones said right as on their way', () => {
+  const m = { status: 'mastered' as const, rightDays: ['1', '2', '3'], rightPrompts: ['a', 'b', 'c'], streak: 5, right: 5, usedRight: 2 };
+  const list = [skill('old', { ...m, masteredAt: NOW - 9 * DAY }), skill('new', { ...m, masteredAt: NOW - DAY }), skill('way', { right: 1, lastRightAt: NOW - DAY }), skill('not'), skill('fr', { target: 'fr', right: 3 })];
+  const got = museum(list, 'en', statusOf);
+  const gone = list.filter((s) => s.target === 'en' && statusOf(s) === 'mastered').length;
+  assert.equal(got.gone.length, gone);
+  if (gone === 2) assert.deepEqual(got.gone.map((s) => s.id), ['new', 'old']);
+  assert.ok(got.onTheWay.some((s) => s.id === 'way'));
+  assert.ok(![...got.gone, ...got.onTheWay].some((s) => s.id === 'not' || s.id === 'fr'));
+  assert.deepEqual(museum(undefined, 'en', statusOf), { gone: [], onTheWay: [] });
 });
