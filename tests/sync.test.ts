@@ -53,3 +53,15 @@ test('a Learning Loop second attempt survives sign in from either device', () =>
   assert.equal(a.audio, 'idb:a', 'the local recording is still kept');
   assert.equal(b.retry?.createdAt, 5, 'an attempt made only on the other device is kept');
 });
+
+test("the learner's mirror made on either device is kept, the newest one wins", () => {
+  const prof = (updatedAt: number, mirror?: object) => ({ name: 'Sam', goal: 'casual', createdAt: 1, updatedAt, ...(mirror ? { mirror } : {}) });
+  const A = { look: { hair: 'scarf' }, voice: 'maya', at: 50 };
+  const B = { look: { hair: 'curly' }, voice: 'leo', at: 80 };
+  // Device B edited its profile last but never had a mirror: A's mirror stays.
+  let out = mergeData({ profile: prof(10, A) as never, sessions: [], mastery: [] }, { profile: prof(99) as never, sessions: [], mastery: [] });
+  assert.deepEqual(out.profile?.mirror, A);
+  // Both have one: the one changed last wins, whichever profile is newer.
+  out = mergeData({ profile: prof(99, A) as never, sessions: [], mastery: [] }, { profile: prof(10, B) as never, sessions: [], mastery: [] });
+  assert.deepEqual(out.profile?.mirror, B);
+});

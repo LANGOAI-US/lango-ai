@@ -17,10 +17,13 @@ import { PRIVACY_URL } from '@/lib/consent';
 import { TourPopup, firstTourDue } from '@/components/TourPopup';
 import { colors, ContextKey, fonts, radius } from '@/lib/theme';
 
+// What Lango does today, in the same words as the How it works slides. Keep it true: the Live Coach only
+// listens while it is on, and recording always starts with a tap.
 const POINTS: { icon: keyof typeof Ionicons.glyphMap; title: string; body: string }[] = [
-  { icon: 'mic', title: 'Record your voice', body: 'Talk naturally about anything. Lango listens to how you speak.' },
-  { icon: 'bulb', title: 'Understand your mistakes', body: 'See what to improve, a better way to say it, and why.' },
-  { icon: 'trending-up', title: 'Practice and improve', body: 'Your own mistakes become short practice. Try again and see the difference.' },
+  { icon: 'radio', title: 'Your conversations become lessons', body: 'Turn on the Live Coach and Lango listens to your meetings, video calls and everyday talk while it is on.' },
+  { icon: 'mic', title: 'Or record when you like', body: 'Tap the mic, talk about anything, and see what to improve, a better way to say it, and why.' },
+  { icon: 'albums', title: 'Your mistakes become cards', body: 'See what you said, flip the card for the right way, and practise until it sticks.' },
+  { icon: 'trending-up', title: 'See how far you have come', body: 'A weekly report and your before and after, counted from what you really said.' },
 ];
 
 export default function Welcome() {
@@ -54,7 +57,7 @@ export default function Welcome() {
   const start = async () => {
     await saveProfile(info());
     announce();
-    // A new learner sees how Lango works (short slides), then meets Santa, then turns on the Live Coach.
+    // A new learner sees how Lango works (short slides), then meets Santa in the holiday season, then turns on the Live Coach.
     router.replace(profile ? '/home' : { pathname: '/intro', params: { first: '1' } });
   };
 
@@ -66,7 +69,7 @@ export default function Welcome() {
     router.replace('/demo');
   };
 
-  // One question at a time: name, language, native language. Santa asks about goals next, by voice.
+  // One question at a time: name, language, native language. In the holiday season Santa asks about goals next, by voice.
   const [step, setStep] = useState(0);
   const STEPS = 3;
   const next = () => { if (step < STEPS - 1) setStep(step + 1); else start(); };

@@ -1,4 +1,5 @@
 // How long one recording may be. There is no fixed time limit: the learner talks until they stop.
+// (The free plan of Lango Pro, when the paywall is on, has its own shorter limit: src/lib/plan.ts.)
 // What remains is the size of one upload. The server takes about 4.5 MB per request (measured on the
 // live site: 4,490,000 bytes pass, 4,520,000 are refused) and audio travels as base64 (4 bytes for
 // every 3), so one recording may be about 3.3 MB. A recording that gets close to that size ends by

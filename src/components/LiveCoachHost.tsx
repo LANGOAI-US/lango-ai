@@ -8,7 +8,8 @@ import { lazy, Suspense } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { T, tap } from './ui';
-import { setLive, useLiveCoach } from '@/lib/liveCoach';
+import { LIVE_LIMIT, setLive, useLiveCoach } from '@/lib/liveCoach';
+import { FREE_LIVE_MIN_PER_DAY } from '@/lib/plan';
 import { colors, radius } from '@/lib/theme';
 import { useT } from '@/lib/useT';
 
@@ -23,6 +24,18 @@ export function LiveCoachBar() {
   const { t } = useT();
   const insets = useSafeAreaInsets();
   const live = useLiveCoach();
+  // It turned itself off because today's free minutes are used: say why, on whatever page the person is, until
+  // they close the line. Without it the sign would just vanish.
+  if (!live.on && live.note === 'limit') {
+    return (
+      <View style={[styles.bar, { paddingTop: insets.top + 6, paddingBottom: 6 }]} accessibilityLiveRegion="polite">
+        <T size={13} color={colors.white} style={{ flex: 1 }}>{t(LIVE_LIMIT, { l: FREE_LIVE_MIN_PER_DAY })}</T>
+        <Pressable onPress={() => { tap(); setLive({ note: '' }); }} accessibilityRole="button" style={[styles.off, { minHeight: 44, minWidth: 44, alignItems: 'center' }]}>
+          <T w="semibold" size={12} color={colors.white}>{t('Close')}</T>
+        </Pressable>
+      </View>
+    );
+  }
   if (!live.on) return null;
   const label = t(live.listening ? 'Live Coach is listening' : 'Live Coach is paused');
   return (

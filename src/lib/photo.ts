@@ -7,8 +7,8 @@ import { Platform } from 'react-native';
 export const canPickPhoto = Platform.OS === 'web' && typeof document !== 'undefined';
 const SIZE = 192;
 
-/** Opens the file picker and resolves with a square JPEG data URL, or null if nothing usable was chosen. */
-export function pickPhoto(): Promise<string | null> {
+/** Opens the file picker and resolves with a square JPEG data URL (`size` px), or null if nothing usable was chosen. */
+export function pickPhoto(size = SIZE): Promise<string | null> {
   if (!canPickPhoto) return Promise.resolve(null);
   return new Promise((resolve) => {
     const input = document.createElement('input');
@@ -23,11 +23,11 @@ export function pickPhoto(): Promise<string | null> {
         try {
           const side = Math.min(img.naturalWidth, img.naturalHeight);
           const canvas = document.createElement('canvas');
-          canvas.width = SIZE;
-          canvas.height = SIZE;
+          canvas.width = size;
+          canvas.height = size;
           const ctx = canvas.getContext('2d');
           if (!ctx || !side) return resolve(null);
-          ctx.drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, SIZE, SIZE);
+          ctx.drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, size, size);
           resolve(canvas.toDataURL('image/jpeg', 0.82));
         } catch {
           resolve(null);
