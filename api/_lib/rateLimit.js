@@ -15,6 +15,8 @@ export const LIMITS = {
   speak: 200,
   practice: 200,
   agent: 60,
+  // Making a mirror from a photo: a few tries; each can take several vision calls.
+  mirror: 10,
   plan: 30,
   account: 30,
   feedback: 10,

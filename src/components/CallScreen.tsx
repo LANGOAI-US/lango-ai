@@ -26,9 +26,8 @@ import { ensureAiConsent, hasAiConsent } from '@/lib/consent';
 import { useMicHold } from '@/lib/liveCoach';
 import { meetingOf } from '@/lib/meetings';
 import { grow, levelOf } from '@/lib/recorderMeter';
-import { VOICES, briefOf, liveScenarios, type Scenario, type VoiceKey } from '@/lib/scenarios';
+import { VOICES, briefOf, liveScenarios, mirrorOf, mirrorScenario, type Scenario, type VoiceKey } from '@/lib/scenarios';
 import { useStore } from '@/lib/store';
-import { mirrorOf, mirrorScenario } from '@/lib/mirror';
 import { talkSession, type TalkMsg } from '@/lib/talkSession';
 import { colors, radius } from '@/lib/theme';
 import { hear, newTurn, spoke } from '@/lib/turnEnd';
@@ -84,7 +83,8 @@ export default function CallScreen() {
 
   const scenarios = profile?.scenarios;
   const coachKey = profile?.coach;
-  const mirror = useMemo(() => mirrorOf(profile), [profile]);
+  const mirrorRaw = profile?.mirror;
+  const mirror = useMemo(() => mirrorOf(mirrorRaw), [mirrorRaw]);
   const cast: Cast | null = useMemo(() => {
     // The learner's mirror: their own cartoon, as a friendly coach who gets to know them (src/lib/mirror.ts).
     if (scene === 'mirror') {
@@ -105,7 +105,7 @@ export default function CallScreen() {
 
   const savedLevel = profile?.levels?.[target];
   const level: Level = savedLevel || (profile?.santa?.level?.cefr as Level | null | undefined) || 'B1';
-  const base = { target, lang, variety, coach: cast?.name || '', name: profile?.name || '', scene: cast?.key || '', ...(cast?.custom ? { custom: briefOf(cast.custom) } : null) };
+  const base = { target, lang, variety, coach: cast?.name || '', name: profile?.name || '', scene: cast?.key || '', ...(cast?.custom ? { custom: briefOf(cast.custom) } : null), ...(scene === 'mirror' ? { mirror: true } : null) };
 
   const [phase, setPhase] = useState<Phase>('hello');
   const [busy, setBusy] = useState<Busy>(null);

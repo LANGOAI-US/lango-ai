@@ -10,7 +10,7 @@ import { speechClock } from '@/lib/voice';
 import type { Look } from '@/lib/look';
 
 // Everything a screen needs to show a face comes from this one file (see `useFace` in the screens).
-export { fullLook } from '@/lib/look';
+export { fullLook, HAIR, HAIR_COLOR, BEARD, AGE } from '@/lib/look';
 /** The wall behind the person, by what they wear. */
 export const ROOM: Record<Look['outfit'], [string, string]> = { suit: ['#C9D4F2', '#8E9DD6'], shirt: ['#FBD9C6', '#F0A98F'], casual: ['#FCE7A8', '#F4B95F'] };
 

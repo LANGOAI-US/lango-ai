@@ -2019,4 +2019,6 @@ export const FR: Record<string, string> = {
   "Young": "Jeune",
   "Adult": "Adulte",
   "Older": "Plus âgé",
+  "A photo for your mirror": "Une photo pour ton miroir",
+  "Only if you tap Make it from a photo: the photo you choose is made small on your device and sent once to Groq or Nebius, which only pick your cartoon's skin tone, hair, beard and glasses. The photo is not saved.": "Seulement si tu touches « La créer à partir d'une photo » : la photo que tu choisis est réduite sur ton appareil et envoyée une seule fois à Groq ou Nebius, qui choisissent seulement le teint, les cheveux, la barbe et les lunettes de ton personnage. La photo n'est pas enregistrée.",
 };

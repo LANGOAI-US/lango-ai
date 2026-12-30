@@ -3,14 +3,13 @@
 // from one photo they choose: it is sent once to the AI, which only picks the cartoon's parts (api/_lib/vision.js),
 // and the photo is not kept. Everything can be changed by hand, and without a photo picker (the phone builds) the
 // look is chosen by hand only. Loaded only when its route opens (src/app/mirror.tsx).
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Button, Card, Chip, Header, Screen, T, tap } from './ui';
-import { CallCharacter, HAIR_FILL, SKIN } from './CallCharacter';
-import { AGE, BEARD, HAIR, HAIR_COLOR, fullLook, type Look, type LookHint } from '@/lib/look';
-import { DEFAULT_LOOK, mirrorOf } from '@/lib/mirror';
-import { VOICES, type VoiceKey } from '@/lib/scenarios';
+import { useIsFocused } from 'expo-router';
+import type { Look, LookHint } from '@/lib/look';
+import { DEFAULT_LOOK, VOICES, mirrorOf, type VoiceKey } from '@/lib/scenarios';
 import { canPickPhoto, pickPhoto } from '@/lib/photo';
 import { FriendlyError, mirrorLook } from '@/lib/api';
 import { ensureAiConsent } from '@/lib/consent';
@@ -18,6 +17,19 @@ import { useStore } from '@/lib/store';
 import { useReducedMotion } from '@/lib/useReducedMotion';
 import { useT } from '@/lib/useT';
 import { colors, radius } from '@/lib/theme';
+
+// The drawing and its lists of parts (CallCharacter and src/lib/look.ts) load with this screen, as their own file,
+// so they are never part of the app's first download.
+type Face = typeof import('./CallCharacter');
+function useFace(): Face | null {
+  const [face, setFace] = useState<Face | null>(null);
+  useEffect(() => {
+    let on = true;
+    import('./CallCharacter').then((m) => { if (on) setFace(m); }, () => {});
+    return () => { on = false; };
+  }, []);
+  return face;
+}
 
 const HAIR_LABEL: Record<Look['hair'], string> = { short: 'Short', long: 'Long', curly: 'Curly', bald: 'Bald', bun: 'Bun', scarf: 'Headscarf' };
 const COLOR_LABEL: Record<Look['hairColor'], string> = { black: 'Black', brown: 'Brown', blond: 'Blond', red: 'Red', grey: 'Grey', white: 'White' };
@@ -27,15 +39,19 @@ const AGE_LABEL: Record<Look['age'], string> = { young: 'Young', adult: 'Adult',
 export function MirrorBuilder({ first, onTalk, onLater }: { first: boolean; onTalk: () => void; onLater: () => void }) {
   const { t } = useT();
   const { profile, patchProfile } = useStore();
-  const reduced = useReducedMotion();
-  const saved = useMemo(() => mirrorOf(profile), [profile]);
+  const face = useFace();
+  // The cartoon stops moving while another screen (the call) covers this one.
+  const focused = useIsFocused();
+  const reduced = useReducedMotion() || !focused;
+  const mirrorRaw = profile?.mirror;
+  const saved = useMemo(() => mirrorOf(mirrorRaw), [mirrorRaw]);
   const [look, setLook] = useState<LookHint>(() => saved?.look || DEFAULT_LOOK);
   const [voice, setVoice] = useState<VoiceKey>(() => saved?.voice || 'maya');
   const [fromPhoto, setFromPhoto] = useState(!!saved?.fromPhoto);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<{ text: string; good: boolean } | null>(null);
   const gender = VOICES.find((v) => v.key === voice)?.gender || 'female';
-  const drawn = fullLook({ ...look, mood: 'friendly' }, profile?.name || '', gender);
+  const drawn = face ? face.fullLook({ ...look, mood: 'friendly' }, profile?.name || '', gender) : null;
   const set = (patch: LookHint) => { tap(); setLook((l) => ({ ...l, ...patch })); };
 
   const fromPicture = async () => {
@@ -75,7 +91,7 @@ export function MirrorBuilder({ first, onTalk, onLater }: { first: boolean; onTa
         </T>
 
         <View style={styles.stage}>
-          <CallCharacter look={drawn} gender={gender} size={210} reduced={reduced} />
+          {face && drawn ? <face.CallCharacter look={drawn} gender={gender} size={210} reduced={reduced} /> : <View style={{ width: 210, height: 245 }}><ActivityIndicator color={colors.brand} style={{ marginTop: 100 }} /></View>}
           <View style={styles.aiTag}><T w="bold" size={11} color={colors.white}>AI</T></View>
         </View>
 
@@ -97,26 +113,28 @@ export function MirrorBuilder({ first, onTalk, onLater }: { first: boolean; onTa
           </View>
         ) : null}
 
+        {face ? (
+        <>
         <T w="bold" size={15} style={styles.label}>{t('Skin tone')}</T>
         <View style={styles.row}>
-          {SKIN.map((c, i) => {
+          {face.SKIN.map((c, i) => {
             const on = (look.skin || 3) === i + 1;
             return (
-              <Pressable key={c} onPress={() => set({ skin: (i + 1) as Look['skin'] })} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={t('Skin tone {n} of 5', { n: i + 1 })} style={[styles.swatch, { backgroundColor: c }, on && styles.swatchOn]} />
+              <Pressable key={c} onPress={() => set({ skin: (i + 1) as Look['skin'] })} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={t('Skin tone {n} of 5', { n: i + 1 })} hitSlop={4} style={[styles.swatch, { backgroundColor: c }, on && styles.swatchOn]} />
             );
           })}
         </View>
 
         <T w="bold" size={15} style={styles.label}>{t('Hair')}</T>
-        <View style={styles.wrap}>{HAIR.map((h) => <Chip key={h} label={t(HAIR_LABEL[h])} active={look.hair === h} onPress={() => set({ hair: h })} />)}</View>
+        <View style={styles.wrap}>{face.HAIR.map((h) => <Chip key={h} label={t(HAIR_LABEL[h])} active={look.hair === h} onPress={() => set({ hair: h })} />)}</View>
 
         {look.hair !== 'bald' && look.hair !== 'scarf' ? (
           <>
             <T w="bold" size={15} style={styles.label}>{t('Hair color')}</T>
             <View style={styles.row}>
-              {HAIR_COLOR.map((c) => {
+              {face.HAIR_COLOR.map((c) => {
                 const on = look.hairColor === c;
-                return <Pressable key={c} onPress={() => set({ hairColor: c })} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={t(COLOR_LABEL[c])} style={[styles.swatch, { backgroundColor: HAIR_FILL[c][0] }, on && styles.swatchOn]} />;
+                return <Pressable key={c} onPress={() => set({ hairColor: c })} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={t(COLOR_LABEL[c])} hitSlop={4} style={[styles.swatch, { backgroundColor: face.HAIR_FILL[c][0] }, on && styles.swatchOn]} />;
               })}
             </View>
           </>
@@ -124,15 +142,17 @@ export function MirrorBuilder({ first, onTalk, onLater }: { first: boolean; onTa
 
         <T w="bold" size={15} style={styles.label}>{t('Face')}</T>
         <View style={styles.wrap}>
-          {BEARD.map((b) => <Chip key={b} label={t(BEARD_LABEL[b])} active={(look.beard || 'none') === b} onPress={() => set({ beard: b })} />)}
+          {face.BEARD.map((b) => <Chip key={b} label={t(BEARD_LABEL[b])} active={(look.beard || 'none') === b} onPress={() => set({ beard: b })} />)}
           <Chip label={t('Glasses')} icon="glasses-outline" active={!!look.glasses} onPress={() => set({ glasses: !look.glasses })} />
         </View>
 
         <T w="bold" size={15} style={styles.label}>{t('Age')}</T>
-        <View style={styles.wrap}>{AGE.map((a) => <Chip key={a} label={t(AGE_LABEL[a])} active={(look.age || 'adult') === a} onPress={() => set({ age: a })} />)}</View>
+        <View style={styles.wrap}>{face.AGE.map((a) => <Chip key={a} label={t(AGE_LABEL[a])} active={(look.age || 'adult') === a} onPress={() => set({ age: a })} />)}</View>
 
         <T w="bold" size={15} style={styles.label}>{t('Voice')}</T>
         <T size={12} color={colors.inkSoft} style={{ marginTop: -4, marginBottom: 8 }}>{t('An AI voice. Your mirror never uses your own voice.')}</T>
+        </>
+        ) : null}
         <View style={styles.wrap}>{VOICES.map((v) => <Chip key={v.key} label={`${v.name} · ${t(v.about)}`} active={voice === v.key} onPress={() => { tap(); setVoice(v.key); }} />)}</View>
 
         <Button label={t('Talk with my mirror')} icon="call" onPress={talk} style={{ marginTop: 24 }} />

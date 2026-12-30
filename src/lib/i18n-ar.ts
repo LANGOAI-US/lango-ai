@@ -2057,4 +2057,6 @@ export const AR: Record<string, string> = {
   "Young": "شاب",
   "Adult": "بالغ",
   "Older": "أكبر سناً",
+  "A photo for your mirror": "صورة لمرآتك",
+  "Only if you tap Make it from a photo: the photo you choose is made small on your device and sent once to Groq or Nebius, which only pick your cartoon's skin tone, hair, beard and glasses. The photo is not saved.": "فقط إذا ضغطت «اصنعها من صورة»: تُصغَّر الصورة التي تختارها على جهازك وتُرسل مرة واحدة إلى Groq أو Nebius، اللذين يختاران فقط لون بشرة شخصيتك وشعرها ولحيتها ونظاراتها. لا تُحفظ الصورة.",
 };
