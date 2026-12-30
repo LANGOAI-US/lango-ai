@@ -1,9 +1,12 @@
-// The Live Coach on Home: the first thing there. Off: one tap turns it on. On: what it is doing, in plain
-// words, and the way to turn it off. Every sentence says only what is true and tested on this device.
+// The Live Coach on Home: the first thing there, a card with its name and an on and off switch. It is for
+// everyday talking: turn it on, leave Lango open, and it keeps listening. Off: what it does. On: what it is
+// doing, in plain words. Every sentence says only what is true and tested on this device. The meeting has its
+// own card under it (MeetingCard); only one of the two is on at a time, and both use the same engine.
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { T, tap } from './ui';
 import { useLiveCoach } from '@/lib/liveCoach';
+import { closeFloat, setMeeting, useMeeting } from '@/lib/liveFloat';
 import { useLiveSwitch } from '@/lib/useLiveSwitch';
 import { colors, radius } from '@/lib/theme';
 import { useT } from '@/lib/useT';
@@ -14,59 +17,68 @@ import { useT } from '@/lib/useT';
  */
 export const LIVE_WHERE = Platform.OS === 'web' ? 'Keep this page open while it listens.' : 'It listens while Lango is open.';
 
+/** The picture of a switch. The row around it is what is tapped, so the target is a whole row, not a small knob. */
+export function SwitchMark({ on }: { on: boolean }) {
+  return (
+    <View style={[styles.track, on && { backgroundColor: colors.brand }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <View style={[styles.knob, on ? { end: 3 } : { start: 3 }]} />
+    </View>
+  );
+}
+
 export function LiveCoachCard() {
   const { t } = useT();
   const live = useLiveCoach();
   const turn = useLiveSwitch();
+  // On for a meeting: that card shows it, and this one stays off.
+  const meeting = useMeeting() && live.on;
+  const on = live.on && !meeting;
   const note = live.note === 'mic' ? t('Lango could not open the microphone. Allow it and try again.') : live.note === 'load' ? t('Live Coach could not be loaded. Check your connection and try again.') : live.note === 'lost' ? t('Part of what was heard could not be sent. Check your connection.') : '';
-
-  // It sits inside the brand-coloured top of Home, so it is a white card and its note is white.
-  const noteLine = note ? <T size={13} color={colors.white} style={{ marginTop: 8 }} accessibilityLiveRegion="polite">{note}</T> : null;
-
-  if (!live.on) {
-    return (
-      <View>
-        <Pressable onPress={() => { tap('medium'); turn(true); }} accessibilityRole="button" accessibilityLabel={t('Turn on Live Coach')} style={({ pressed }) => [styles.off, { transform: [{ scale: pressed ? 0.98 : 1 }] }]}>
-          {/* A still ring around the button says "this one listens" without an animation that never ends. */}
-          <View style={styles.halo}><View style={styles.icon}><Ionicons name="radio" size={24} color={colors.white} /></View></View>
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <T w="bold" size={16} style={{ lineHeight: 22 }}>{t('Turn on Live Coach')}</T>
-            <T size={13} color={colors.inkSoft} style={{ marginTop: 2 }}>{t('It listens, then shows your mistakes.')}</T>
-            {/* Where it can listen, said before it is turned on. */}
-            <T size={11} color={colors.inkFaint} style={{ marginTop: 3 }}>{t(LIVE_WHERE)}</T>
-          </View>
-        </Pressable>
-        {noteLine}
-      </View>
-    );
-  }
+  const flip = () => {
+    if (on) { tap(); turn(false); return; }
+    tap('medium');
+    // From the meeting to everyday listening: it goes on listening, without its small window.
+    if (meeting) { setMeeting(false); closeFloat(); return; }
+    turn(true);
+  };
   return (
-    <View style={styles.on} accessibilityLiveRegion="polite">
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-        <View style={[styles.icon, { backgroundColor: colors.brandSoft }]}><Ionicons name={live.listening ? 'radio' : 'pause'} size={24} color={colors.brand} /></View>
+    <View style={styles.card}>
+      <Pressable onPress={flip} role="switch" aria-checked={on} accessibilityLabel={t('Live Coach')} style={styles.head}>
+        <View style={styles.icon}><Ionicons name={on && !live.listening ? 'pause' : 'radio'} size={22} color={colors.brand} /></View>
         <View style={{ flex: 1, minWidth: 0 }}>
-          <T w="bold" size={17}>{t(live.listening ? 'Live Coach is listening' : 'Live Coach is paused')}</T>
-          <T size={13} color={colors.inkSoft} style={{ marginTop: 2 }}>{t(live.listening ? LIVE_WHERE : 'It goes on when the microphone is free again.')}</T>
+          <T w="bold" size={17} style={{ lineHeight: 22 }}>{t('Live Coach')}</T>
+          <T w={on ? 'semibold' : 'regular'} size={12} color={on ? colors.brandDark : colors.inkSoft}>{t(on ? 'Turned on' : 'Turned off')}</T>
         </View>
-      </View>
-      {live.saved > 0 ? (
-        <T w="medium" size={13} color={colors.inkSoft} style={{ marginTop: 10 }}>
-          {live.saved === 1 ? t('1 conversation added to your report.') : t('{n} conversations added to your report.', { n: live.saved })}
-        </T>
-      ) : null}
-      {note ? <T size={13} color={colors.brandDark} style={{ marginTop: 8 }}>{note}</T> : null}
-      <Pressable onPress={() => { tap(); turn(false); }} accessibilityRole="button" accessibilityLabel={t('Turn off Live Coach')} style={({ pressed }) => [styles.stop, { opacity: pressed ? 0.85 : 1 }]}>
-        <Ionicons name="stop" size={15} color={colors.white} />
-        <T w="semibold" size={14} color={colors.white}>{t('Turn off Live Coach')}</T>
+        <SwitchMark on={on} />
       </Pressable>
+      {on ? (
+        <View accessibilityLiveRegion="polite">
+          <View style={styles.live}>
+            <View style={[styles.dot, !live.listening && { backgroundColor: colors.inkFaint }]} />
+            <T w="semibold" size={13} color={colors.brandDark} style={{ flex: 1 }}>{t(live.listening ? 'Live Coach is listening' : 'It goes on when the microphone is free again.')}</T>
+          </View>
+          {live.saved > 0 ? (
+            <T w="medium" size={13} color={colors.inkSoft} style={{ marginTop: 10 }}>
+              {live.saved === 1 ? t('1 conversation added to your report.') : t('{n} conversations added to your report.', { n: live.saved })}
+            </T>
+          ) : null}
+        </View>
+      ) : (
+        <T size={13} color={colors.inkSoft} style={{ marginTop: 10 }}>{t('It listens while you talk, then shows your mistakes.')}</T>
+      )}
+      {/* Where it can listen, said before it is turned on. */}
+      <T size={11} color={colors.inkFaint} style={{ marginTop: 6 }}>{t(LIVE_WHERE)}</T>
+      {note && !meeting ? <T size={13} color={colors.brandDark} style={{ marginTop: 8 }} accessibilityLiveRegion="polite">{note}</T> : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  off: { flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: radius.lg, padding: 14, backgroundColor: colors.card },
-  icon: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.brand, alignItems: 'center', justifyContent: 'center' },
-  halo: { width: 62, height: 62, borderRadius: 31, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' },
-  on: { backgroundColor: colors.card, borderRadius: radius.lg, padding: 16 },
-  stop: { marginTop: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: colors.ink, borderRadius: radius.pill, minHeight: 44, paddingHorizontal: 16 },
+  card: { backgroundColor: colors.card, borderRadius: radius.lg, padding: 16 },
+  head: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 },
+  icon: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' },
+  track: { width: 52, height: 32, borderRadius: 16, backgroundColor: '#D5D8E2', justifyContent: 'center' },
+  knob: { position: 'absolute', width: 26, height: 26, borderRadius: 13, backgroundColor: colors.white, boxShadow: '0 1px 3px rgba(0,0,0,0.25)' },
+  live: { marginTop: 12, flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: colors.brandSoft, borderRadius: 12, paddingVertical: 9, paddingHorizontal: 12 },
+  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.brand },
 });

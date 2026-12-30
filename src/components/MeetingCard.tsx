@@ -3,8 +3,9 @@
 // sits over the call, the tab waits behind it, and a short notice can be sent to the meeting's chat. Off: what
 // it does, as a small drawing and three steps. Everywhere else this card is not shown.
 import { useMemo, useState } from 'react';
-import { Platform, Pressable, StyleSheet, Switch, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { SwitchMark } from './LiveCoachCard';
 import { T, tap } from './ui';
 import { getLive, useLiveCoach } from '@/lib/liveCoach';
 import { openFloat, setMeeting, useCanFloat, useFloat, useMeeting, type FloatWords } from '@/lib/liveFloat';
@@ -13,6 +14,10 @@ import { useLiveSwitch } from '@/lib/useLiveSwitch';
 import { colors, radius } from '@/lib/theme';
 import { usePracticeLanguage } from '@/lib/usePractice';
 import { useT } from '@/lib/useT';
+
+// Words chosen at run time, listed here so the translation check sees them:
+// t('Turned on') t('Turned off') t('Turn it on before your Zoom or Meet.') t('Live Coach stays on top of the call and listens to you.') t('After the meeting, see how you performed.')
+// t('Listening, on top of your meeting') t('Listening. Its small window is closed.') t('It goes on when the microphone is free again.') t('Leave this tab open behind your meeting.')
 
 /** The same, where the small window can sit over a meeting: Lango's tab may be behind, but not closed. */
 const MEETING_WHERE = 'Leave this tab open behind your meeting.';
@@ -51,7 +56,8 @@ export function MeetingCard() {
   const start = async () => {
     tap('medium');
     setRefused(false);
-    if ((await turn(true)) && getLive().on) { setMeeting(true); openFloat(words); }
+    // Already listening as the everyday Live Coach: it goes on listening, now for the meeting.
+    if ((getLive().on || (await turn(true))) && getLive().on) { setMeeting(true); openFloat(words); }
   };
   const note = live.note === 'mic' ? t('Lango could not open the microphone. Allow it and try again.') : live.note === 'load' ? t('Live Coach could not be loaded. Check your connection and try again.') : live.note === 'lost' ? t('Part of what was heard could not be sent. Check your connection.') : '';
 
@@ -61,41 +67,27 @@ export function MeetingCard() {
   return (
     <View style={styles.card}>
       {/* The switch is the feature: on and off, like any setting. The sign that it is on stays in the bar on every page. */}
-      <View style={styles.head}>
+      <Pressable onPress={() => { if (on) { tap(); turn(false); } else start(); }} role="switch" aria-checked={on} accessibilityLabel={t('Lango in your meeting')} style={styles.head}>
         <View style={styles.icon}><Ionicons name="videocam" size={22} color={colors.brand} /></View>
         <View style={{ flex: 1, minWidth: 0 }}>
           <T w="bold" size={17} style={{ lineHeight: 22 }}>{t('Lango in your meeting')}</T>
-          <T w={on ? 'semibold' : 'regular'} size={12} color={on ? colors.brandDark : colors.inkSoft}>{t(on ? 'On' : 'Off')}</T>
+          <T w={on ? 'semibold' : 'regular'} size={12} color={on ? colors.brandDark : colors.inkSoft}>{t(on ? 'Turned on' : 'Turned off')}</T>
         </View>
-        <Switch
-          value={on}
-          onValueChange={(v) => { if (v) start(); else { tap(); turn(false); } }}
-          accessibilityLabel={t('Lango in your meeting')}
-          trackColor={{ false: colors.line, true: colors.brand }}
-          thumbColor={colors.white}
-          style={Platform.OS === 'web' ? { transform: [{ scale: 1.4 }], marginHorizontal: 8 } : null}
-          {...(Platform.OS === 'web' ? ({ activeThumbColor: colors.white } as object) : null)}
-        />
-      </View>
+        <SwitchMark on={on} />
+      </Pressable>
       {!on ? (
         <View>
-          {meeting ? (
-            <>
-              {/* A drawing of what it does: a call, with Lango's small window on top. Not a real meeting. */}
-              <View style={styles.call} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-                {[0, 1, 2].map((i) => <View key={i} style={styles.tile}><View style={styles.face} /></View>)}
-                <View style={styles.pill}><View style={styles.dot} /><T w="semibold" size={10}>{t('Live Coach is listening')}</T></View>
-              </View>
-              {['Turn it on before your Zoom or Meet.', 'Live Coach stays on top of the call and listens to you.', 'After the meeting, see how you performed.'].map((line, i) => (
-                <View key={line} style={styles.step}>
-                  <View style={styles.num}><T w="bold" size={11} color={colors.brand}>{i + 1}</T></View>
-                  <T size={13} style={{ flex: 1, lineHeight: 18 }}>{t(line)}</T>
-                </View>
-              ))}
-            </>
-          ) : (
-            <T size={13} color={colors.inkSoft} style={{ marginTop: 10 }}>{t('Turn it on before a meeting or a conversation. Then see how you performed.')}</T>
-          )}
+          {/* A drawing of what it does: a call, with Lango's small window on top. Not a real meeting. */}
+          <View style={styles.call} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            {[0, 1, 2].map((i) => <View key={i} style={styles.tile}><View style={styles.face} /></View>)}
+            <View style={styles.pill}><View style={styles.dot} /><T w="semibold" size={10}>{t('Live Coach is listening')}</T></View>
+          </View>
+          {['Turn it on before your Zoom or Meet.', 'Live Coach stays on top of the call and listens to you.', 'After the meeting, see how you performed.'].map((line, i) => (
+            <View key={line} style={styles.step}>
+              <View style={styles.num}><T w="bold" size={11} color={colors.brand}>{i + 1}</T></View>
+              <T size={13} style={{ flex: 1, lineHeight: 18 }}>{t(line)}</T>
+            </View>
+          ))}
           {/* Where it can listen, said before it is turned on. */}
           <T size={11} color={colors.inkFaint} style={{ marginTop: 8 }}>{t(where)}</T>
         </View>
@@ -105,27 +97,21 @@ export function MeetingCard() {
             <View style={[styles.dot, !live.listening && { backgroundColor: colors.inkFaint }]} />
             <T w="semibold" size={13} color={colors.brandDark} style={{ flex: 1 }}>{t(onLine)}</T>
           </View>
-          {meeting ? (
-            <View style={{ marginTop: 10, gap: 8 }}>
-              <T size={13} color={colors.inkSoft}>{t('Wear headphones so it hears only you.')}</T>
-              {floating ? null : (
-                <Pressable onPress={() => { tap(); float(); }} accessibilityRole="button" style={({ pressed }) => [styles.float, { opacity: pressed ? 0.85 : 1 }]}>
-                  <Ionicons name="albums-outline" size={16} color={colors.brand} />
-                  <T w="semibold" size={14} color={colors.brand}>{t('Keep it on top of my meeting')}</T>
-                </Pressable>
-              )}
-              {refused && !floating ? <T size={13} color={colors.brandDark} accessibilityLiveRegion="polite">{t('The small window could not open. Tap again.')}</T> : null}
-            </View>
-          ) : null}
-          {Platform.OS === 'web' ? (
-            <>
-              <Pressable onPress={async () => { tap(); setTold((await copyNotice(target)) ? 'yes' : 'no'); }} accessibilityRole="button" style={({ pressed }) => [styles.float, { marginTop: 10, opacity: pressed ? 0.85 : 1 }]}>
-                <Ionicons name={told === 'yes' ? 'checkmark' : 'megaphone-outline'} size={16} color={colors.brand} />
-                <T w="semibold" size={14} color={colors.brand}>{t(told === 'yes' ? 'Copied. Paste it in the meeting chat.' : 'Tell the meeting')}</T>
+          <View style={{ marginTop: 10, gap: 8 }}>
+            <T size={13} color={colors.inkSoft}>{t('Wear headphones so it hears only you.')}</T>
+            {floating ? null : (
+              <Pressable onPress={() => { tap(); float(); }} accessibilityRole="button" style={({ pressed }) => [styles.float, { opacity: pressed ? 0.85 : 1 }]}>
+                <Ionicons name="albums-outline" size={16} color={colors.brand} />
+                <T w="semibold" size={14} color={colors.brand}>{t('Keep it on top of my meeting')}</T>
               </Pressable>
-              <T size={11} color={colors.inkFaint} style={{ marginTop: 6 }}>{t(told === 'no' ? 'It could not be copied. Tell the people in your meeting yourself.' : 'Copies a short notice that Lango is listening, for the meeting chat.')}</T>
-            </>
-          ) : null}
+            )}
+            {refused && !floating ? <T size={13} color={colors.brandDark} accessibilityLiveRegion="polite">{t('The small window could not open. Tap again.')}</T> : null}
+          </View>
+          <Pressable onPress={async () => { tap(); setTold((await copyNotice(target)) ? 'yes' : 'no'); }} accessibilityRole="button" style={({ pressed }) => [styles.float, { marginTop: 10, opacity: pressed ? 0.85 : 1 }]}>
+            <Ionicons name={told === 'yes' ? 'checkmark' : 'megaphone-outline'} size={16} color={colors.brand} />
+            <T w="semibold" size={14} color={colors.brand}>{t(told === 'yes' ? 'Copied. Paste it in the meeting chat.' : 'Tell the meeting')}</T>
+          </Pressable>
+          <T size={11} color={colors.inkFaint} style={{ marginTop: 6 }}>{t(told === 'no' ? 'It could not be copied. Tell the people in your meeting yourself.' : 'Copies a short notice that Lango is listening, for the meeting chat.')}</T>
           {live.saved > 0 ? (
             <T w="medium" size={13} color={colors.inkSoft} style={{ marginTop: 10 }}>
               {live.saved === 1 ? t('1 conversation added to your report.') : t('{n} conversations added to your report.', { n: live.saved })}
@@ -141,7 +127,7 @@ export function MeetingCard() {
 
 const styles = StyleSheet.create({
   card: { backgroundColor: colors.card, borderRadius: radius.lg, padding: 16, marginTop: 12 },
-  head: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  head: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 },
   icon: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' },
   tag: { marginTop: 14, flexDirection: 'row', alignItems: 'center', gap: 6 },
   call: { marginTop: 8, marginBottom: 6, height: 96, borderRadius: 14, backgroundColor: colors.ink, padding: 9, flexDirection: 'row', gap: 6 },
