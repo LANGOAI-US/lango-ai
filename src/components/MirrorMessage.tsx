@@ -1,32 +1,18 @@
 // The mirror's message of the day: one real sentence the learner said, brought back by their own cartoon with an
 // invitation to say it better today. This is what they meet first, instead of a count of mistakes; the count is
-// still there, in the report of "Practice your mistakes". Shown on Home.
+// still there, in the report of "Practice your mistakes". Shown on Home, where it loads after the page (it is not
+// part of the app's first download).
 // The sentence, its date and the cards come from the saved learning profile (src/lib/mirrorDay.ts). Nothing is
 // called, played or recorded here: the button opens the page with the practice card, where every step is a tap.
-import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter } from 'expo-router';
 import { T, tap } from './ui';
 import { MirrorBuddy, useMirror } from './MirrorBuddy';
-import { useStore } from '@/lib/store';
-import { usePracticeLanguage } from '@/lib/usePractice';
-import { priority, statusOf } from '@/lib/skills';
-import { mirrorDay, type MirrorDay } from '@/lib/mirrorDay';
+import type { MirrorDay } from '@/lib/mirrorDay';
 import { colors, radius, shadow } from '@/lib/theme';
 import { dirIcon } from '@/lib/i18n';
 import { useT } from '@/lib/useT';
-
-const RANK = { priority, statusOf };
-
-/** Today's sentence and this week's few mistakes, worked out once for the saved profile (not on every render). */
-export function useMirrorDay(): MirrorDay {
-  const { learning } = useStore();
-  const { target } = usePracticeLanguage();
-  const [now] = useState(() => Date.now());
-  const skills = learning?.skills;
-  return useMemo(() => mirrorDay(skills, target, now, RANK), [skills, target, now]);
-}
 
 export function MirrorMessage({ day, cheer }: { day: MirrorDay; cheer?: number }) {
   const { t } = useT();
@@ -71,3 +57,5 @@ const styles = StyleSheet.create({
   go: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 12, height: 52, borderRadius: radius.md, backgroundColor: colors.brand },
   link: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, minHeight: 44, marginTop: 4, marginBottom: -8 },
 });
+
+export default MirrorMessage;

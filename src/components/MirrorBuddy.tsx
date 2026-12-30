@@ -5,7 +5,7 @@
 // It is only a drawing of what is already on screen: it calls nothing, records nothing and plays nothing itself.
 // The drawing (CallCharacter) loads as its own file, after the page, so it is never part of the first download.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Pressable, StyleSheet, View } from 'react-native';
+import { Animated, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useIsFocused } from 'expo-router';
 import { T } from './ui';
 import type { CallMood } from './CallCharacter';
@@ -18,9 +18,13 @@ type Face = typeof import('./CallCharacter');
 function useFace(): Face | null {
   const [face, setFace] = useState<Face | null>(null);
   useEffect(() => {
+    // After the page has painted and the browser is idle, so the drawing never competes with the page itself.
     let on = true;
-    import('./CallCharacter').then((m) => { if (on) setFace(m); }, () => {});
-    return () => { on = false; };
+    const load = () => { import('./CallCharacter').then((m) => { if (on) setFace(m); }, () => {}); };
+    const idle = (globalThis as { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
+    const timer = idle ? null : setTimeout(load, 150);
+    if (idle) idle(load, { timeout: 1200 });
+    return () => { on = false; if (timer) clearTimeout(timer); };
   }, []);
   return face;
 }
@@ -53,7 +57,9 @@ export function MirrorBuddy({ size = 64, mood = 'idle', line, lineKey, echo, che
   const { profile } = useStore();
   const face = useFace();
   const focused = useIsFocused();
-  const reduced = useReducedMotion() || !focused;
+  // On phones the face stops moving while another screen covers it. In a browser a hidden screen's CSS animations
+  // cost nothing, so the drawing is left alone there instead of being redrawn at every change of tab.
+  const reduced = useReducedMotion() || (Platform.OS !== 'web' && !focused);
   const mirrorRaw = profile?.mirror;
   const saved = useMemo(() => mirrorOf(mirrorRaw), [mirrorRaw]);
   const gender = VOICES.find((v) => v.key === saved?.voice)?.gender || 'female';

@@ -3,7 +3,7 @@
 // they listen and look up when they think, and the mouth follows the real audio of the line being said
 // (speechClock). It is a cartoon of an AI role, never a picture of a real person.
 // Everything except the mouth runs on the native thread on phones. With reduced motion on, only the mouth moves.
-import { useEffect, useMemo, useRef, useState, useId } from 'react';
+import { memo, useEffect, useMemo, useRef, useState, useId } from 'react';
 import { Animated, Easing, Platform, StyleSheet, View } from 'react-native';
 import Svg, { Circle, Defs, Ellipse, G, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { speechClock } from '@/lib/voice';
@@ -42,7 +42,8 @@ function openness(ch: string): number {
   return 0.35;
 }
 
-export function CallCharacter({ look, gender, mood = 'idle', line, lineKey, echo, size = 240, reduced = false }: {
+// Memoised: a screen that redraws once a second while the mic is on does not redraw the face with it.
+export const CallCharacter = memo(function CallCharacter({ look, gender, mood = 'idle', line, lineKey, echo, size = 240, reduced = false }: {
   look: Look;
   /** From the voice chosen for the person: only decides a tie on a suit. */
   gender: 'female' | 'male';
@@ -65,8 +66,10 @@ export function CallCharacter({ look, gender, mood = 'idle', line, lineKey, echo
   const [gaze] = useState(() => new Animated.Value(0));
   const [mouth] = useState(() => new Animated.Value(0.08));
 
+  // On phones the breath runs on the native thread. In a browser it is a CSS animation (see `breathWeb` below):
+  // a loop driven from JavaScript would cost script on every frame for as long as the face is on screen.
   useEffect(() => {
-    if (reduced) return;
+    if (reduced || !NATIVE) return;
     const loop = Animated.loop(Animated.sequence([
       Animated.timing(breath, { toValue: 1, duration: 1900, easing: Easing.inOut(Easing.sin), useNativeDriver: NATIVE }),
       Animated.timing(breath, { toValue: 0, duration: 1900, easing: Easing.inOut(Easing.sin), useNativeDriver: NATIVE }),
@@ -76,7 +79,8 @@ export function CallCharacter({ look, gender, mood = 'idle', line, lineKey, echo
   }, [breath, reduced]);
 
   useEffect(() => {
-    if (reduced) return;
+    // In a browser the blink is a CSS animation too (`blinkWeb`).
+    if (reduced || !NATIVE) return;
     let live = true;
     let timer: ReturnType<typeof setTimeout>;
     const next = () => {
@@ -148,6 +152,7 @@ export function CallCharacter({ look, gender, mood = 'idle', line, lineKey, echo
   const smile = look.mood === 'friendly' ? 'M103 147 Q120 163 137 147' : look.mood === 'serious' ? 'M106 153 Q120 150 134 153' : 'M105 150 Q120 157 135 150';
 
   const bob = breath.interpolate({ inputRange: [0, 1], outputRange: [0, -3 * k] });
+  const breathWeb = useMemo(() => ({ animationKeyframes: [{ '0%': { transform: 'translateY(0px)' }, '100%': { transform: `translateY(${(-3 * k).toFixed(2)}px)` } }], animationDuration: '1900ms', animationDirection: 'alternate', animationIterationCount: 'infinite', animationTimingFunction: 'ease-in-out' }) as object, [k]);
   const rotate = tilt.interpolate({ inputRange: [-1, 1], outputRange: ['-4deg', '5deg'] });
   const browY = brow.interpolate({ inputRange: [0, 1], outputRange: [0, -4 * k] });
   const eyeY = gaze.interpolate({ inputRange: [0, 1], outputRange: [0, -3 * k] });
@@ -158,7 +163,7 @@ export function CallCharacter({ look, gender, mood = 'idle', line, lineKey, echo
   const at = (x: number, y: number, w: number, h: number) => ({ position: 'absolute' as const, left: (x - w / 2) * k, top: (y - h / 2) * k, width: w * k, height: h * k });
 
   return (
-    <Animated.View style={{ width: W * k, height: H * k, transform: [{ translateY: bob }] }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+    <Animated.View style={[{ width: W * k, height: H * k }, NATIVE ? { transform: [{ translateY: bob }] } : reduced ? null : breathWeb]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       {/* Shoulders and clothes */}
       <Svg width={W * k} height={H * k} viewBox={`0 0 ${W} ${H}`} style={StyleSheet.absoluteFill}>
         <Defs>
@@ -256,7 +261,7 @@ export function CallCharacter({ look, gender, mood = 'idle', line, lineKey, echo
         <Animated.View style={[at(141, 99, 24, 5.5), { backgroundColor: browColor, borderRadius: 3 * k, transform: [{ translateY: browY }, { rotate: `${-browTilt}deg` }] }]} />
         {/* Eyes */}
         {[99, 141].map((x) => (
-          <Animated.View key={x} style={[at(x, 116, 19, 16), styles.eye, { borderRadius: 9 * k, transform: [{ scaleY: blink }] }]}>
+          <Animated.View key={x} style={[at(x, 116, 19, 16), styles.eye, { borderRadius: 9 * k }, NATIVE ? { transform: [{ scaleY: blink }] } : reduced ? null : BLINK_WEB]}>
             <Animated.View style={{ width: 10 * k, height: 10 * k, borderRadius: 5 * k, backgroundColor: '#2A2233', transform: [{ translateY: eyeY }] }}>
               <View style={{ position: 'absolute', top: 1.5 * k, left: 5.5 * k, width: 3 * k, height: 3 * k, borderRadius: 2 * k, backgroundColor: '#FFFFFF' }} />
             </Animated.View>
@@ -285,7 +290,10 @@ export function CallCharacter({ look, gender, mood = 'idle', line, lineKey, echo
       </Animated.View>
     </Animated.View>
   );
-}
+});
+
+// One quick blink in every cycle of a little over four seconds, run by the browser itself.
+const BLINK_WEB = { animationKeyframes: [{ '0%': { transform: 'scaleY(1)' }, '93%': { transform: 'scaleY(1)' }, '96%': { transform: 'scaleY(0.1)' }, '100%': { transform: 'scaleY(1)' } }], animationDuration: '4300ms', animationIterationCount: 'infinite', animationTimingFunction: 'linear' } as object;
 
 const styles = StyleSheet.create({
   eye: { backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },

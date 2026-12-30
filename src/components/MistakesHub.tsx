@@ -16,7 +16,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, T, tap } from './ui';
 import { SkillRow } from './SkillCard';
 import { FadeIn } from './FadeIn';
-import { useMirrorDay } from './MirrorMessage';
+import { useMirrorDay } from '@/lib/useMirrorDay';
 import { MistakeCard, type CardStage } from './MistakeCard';
 import { useCelebration } from './Celebration';
 import { daysAgo } from '@/lib/mirrorDay';
@@ -201,11 +201,11 @@ export default function MistakesHub() {
                   <View style={{ marginTop: 10, opacity: micOn ? 0.5 : 1 }}>
                     {deckCards.map((s, k) => <FadeIn key={s.id} delay={180 + k * 60} rise={rise}><SkillRow skill={s} now={now} onPress={() => show(k)} /></FadeIn>)}
                   </View>
-                  {/* Only when it is true: counted from answers that were really said right. */}
+                  {/* Only when it is true: counted from answers that were really said right, over all the learner's mistakes. */}
                   {day.rightThisWeek ? (
                     <View style={styles.won}>
                       <Ionicons name="checkmark-circle" size={18} color={colors.good} />
-                      <T w="semibold" size={13} style={{ flex: 1 }}>{day.rightThisWeek === 1 ? t('You said 1 of them right this week.') : t('You said {n} of them right this week.', { n: day.rightThisWeek })}</T>
+                      <T w="semibold" size={13} style={{ flex: 1 }}>{day.rightThisWeek === 1 ? t('This week you said 1 of your mistakes the right way.') : t('This week you said {n} of your mistakes the right way.', { n: day.rightThisWeek })}</T>
                     </View>
                   ) : null}
 

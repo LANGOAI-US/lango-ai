@@ -621,3 +621,32 @@ member card, PRO mark, both Home notes) were also opened at 320 px in five langu
 of 30 without sideways scrolling. Not tested: a real phone, Safari, the real Stripe, the free plan's 5-minute
 stop from start to end, the Live Coach's 15 minutes with a real microphone over real time (the test sets the
 count), and `santa-iphone.cjs` / `call-iphone.cjs` on this last change (their code was not touched).
+
+## The mirror on the mistakes page, and one sentence a day (30 December 2026, not yet live)
+
+"Practice your mistakes" now opens with the learner's mirror and the card of one real sentence of theirs, played
+on the page, with three mistakes for the week; the bar of kinds and the full count come after it, one tap away.
+The mirror (a small `CallCharacter`) is on every mistake card and, with the day's sentence, on Home.
+
+The first version failed the review: the face's breathing was a JavaScript loop in the browser, 1,201 ms of script
+in 6 s of an idle Home (budget 20). Now, in a browser, breathing and blinking are CSS animations, the face is
+memoised, its drawing loads when the browser is idle, and Home's card is its own file that mounts once Home is up.
+
+`node scripts/perf/measure.cjs <dir> 3`, master `3b63a1a` and this branch alternating on the same container (the
+container was noisy that evening: master alone moved between 3,564 and 3,859 ms of cold load), master / branch,
+last pair: start bundle 673,854 / 677,055 bytes gzip (budget 680,000; **about 2,900 left**), cold load 3,859 /
+3,788 ms (3,704 the run before), script while idle 21 / 22 ms in 6 s, tab switch 326 / 357 ms (332 the run
+before), Practice open 274 / 259 ms with 0 server calls and 0 recordings loaded, Learning records 304 / 284 ms,
+10 s of recording on the Record screen 949 / 912 ms (over the 650 budget in both that evening; this change does
+not touch that screen), stop to results 1,589 / 1,489 ms, heap 14.9 / 15.1 MB after, 0 page errors in both.
+
+The card itself (the reviewer's scratch probe, 390 x 844, 4x CPU, one run): resting on the front or the back 0 ms
+of script in 6 s (0 on master); 10 s of recording on the card 706 ms of script with 0 long tasks (401 on master's
+card): the mirror's mouth follows the mic, about 8 small updates a second, with no React state.
+
+`scripts/e2e/learning.cjs` 130 of 130 (AI mocked; it now checks that the page opens with the card and no count,
+that the count is one tap away, that the card flips in place with nothing sent, and that the whole front of the
+card fits 320 x 568), `scripts/e2e/layout.cjs` 420 of 420, `scripts/e2e/call-iphone.cjs` passes (the drawing of
+the call's person changed). Not tested: a real phone, Safari, the native builds (there the face uses the native
+driver as it did on calls), the mouth with a real voice in the mic, a screen reader, an account with hundreds of
+recordings, `santa-iphone.cjs` (its code was not touched).

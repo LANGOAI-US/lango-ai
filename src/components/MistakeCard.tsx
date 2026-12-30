@@ -207,7 +207,7 @@ export function MistakeCard({ skill, example, now, queueNext, onRight, micLocked
       <View style={styles.deckNear} />
       <Card style={styles.card}>
         <View style={styles.buddy}>
-          <MirrorBuddy size={BUDDY} mood={buddyMood} line={saying ? example.fix : undefined} lineKey={aiId} echo={take.level} cheer={(side === 'fix' ? 1 : 0) + tries.length} ai ring={side === 'said' ? colors.grammarSoft : passed ? colors.good : colors.brandSoft} />
+          <MirrorBuddy size={BUDDY} mood={buddyMood} line={saying ? example.fix : undefined} lineKey={aiId} echo={take.recording ? take.level : undefined} cheer={(side === 'fix' ? 1 : 0) + tries.length} ai ring={side === 'said' ? colors.grammarSoft : passed ? colors.good : colors.brandSoft} />
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <View style={[styles.tag, { backgroundColor: side === 'said' ? colors.grammarSoft : passed ? colors.goodSoft : last ? colors.fillerSoft : colors.goodSoft }]}>

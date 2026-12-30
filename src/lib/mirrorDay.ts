@@ -14,7 +14,7 @@ export type MirrorDay = {
   focus: Skill[];
   /** Today's sentence: which of the focus it is, and the learner's own words. Null when there is no card to make. */
   today: { index: number; skill: Skill; example: SkillExample; daysAgo: number } | null;
-  /** Mistakes of the list that were said right at least once in the last seven days. */
+  /** Mistakes of this language (any of them, not only the focus) that were said right at least once in the last seven days. */
   rightThisWeek: number;
   /** Mistakes that are mastered (by evidence over time, `statusOf`). */
   mastered: number;

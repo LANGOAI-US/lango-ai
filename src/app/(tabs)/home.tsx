@@ -4,7 +4,7 @@
 // Top areas, the coach plan and the records links live in Practice, so Home stays focused.
 // Everything is read from saved data (sessions and the learning profile) and memoised; nothing here
 // calls the network or opens a recording.
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -14,7 +14,7 @@ import { LiveCoachCard } from '@/components/LiveCoachCard';
 import { MethodSlides } from '@/components/MethodSlides';
 import { scoreOf } from '@/lib/score';
 import { Avatar } from '@/components/Avatar';
-import { MirrorMessage, useMirrorDay } from '@/components/MirrorMessage';
+import { useMirrorDay } from '@/lib/useMirrorDay';
 import { FadeIn } from '@/components/FadeIn';
 import { HomeWelcome } from '@/components/HomeWelcome';
 import { NextPractice } from '@/components/NextPractice';
@@ -39,6 +39,24 @@ function greeting() {
   return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
 }
 
+
+const MirrorMessage = lazy(() => import('@/components/MirrorMessage'));
+
+type Idle = { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number; cancelIdleCallback?: (id: number) => void };
+/** Shows what is inside once Home is up and the phone has a quiet moment, so it never slows the opening of the app. */
+function WhenCalm({ children }: { children: React.ReactNode }) {
+  const [calm, setCalm] = useState(false);
+  useEffect(() => {
+    const g = globalThis as Idle;
+    if (g.requestIdleCallback) {
+      const id = g.requestIdleCallback(() => setCalm(true), { timeout: 2500 });
+      return () => g.cancelIdleCallback?.(id);
+    }
+    const timer = setTimeout(() => setCalm(true), 500);
+    return () => clearTimeout(timer);
+  }, []);
+  return calm ? <>{children}</> : null;
+}
 
 export default function Home() {
   const router = useRouter();
@@ -224,7 +242,8 @@ export default function Home() {
         <TrialNote />
 
         {/* What the learner is met with: their mirror and one sentence they really said, not a count of mistakes. */}
-        {mirrorDay.today ? <FadeIn delay={20} style={{ marginBottom: 14 }}><MirrorMessage day={mirrorDay} /></FadeIn> : null}
+        {/* The card is its own small file, loaded after Home; its place is kept so nothing jumps when it arrives. */}
+        {mirrorDay.today ? <View style={{ marginBottom: 14, minHeight: 168 }}><WhenCalm><Suspense fallback={null}><FadeIn><MirrorMessage day={mirrorDay} /></FadeIn></Suspense></WhenCalm></View> : null}
 
         {/* 1. The Live Coach is in the top of Home. Recording one conversation yourself is the second way. */}
         <FadeIn delay={30}>
