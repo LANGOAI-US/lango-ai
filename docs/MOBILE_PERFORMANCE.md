@@ -746,3 +746,10 @@ over the load, idle and recording budgets, so read these as "the same as master"
 `scripts/e2e/learning.cjs` 132 of 132 (AI mocked), `scripts/e2e/layout.cjs` 450 of 450 (now with `/museum`),
 `scripts/e2e/call-iphone.cjs` passes. Not tested: the same list as above, and the card's recording probe was not
 run again after the mouth change.
+
+**Joined with the points work (master `9884850`), 30 December 2026, before going live.** Two alternating pairs,
+master / branch: start bundle 675,477 / **679,086** bytes gzip (**914 left** under 680,000), cold load 3,352 and
+3,488 / 3,308 and 3,280 ms, script while idle 13 and 17 / 19 and 20 ms, tab switch 249 and 260 / 298 and 263 ms,
+10 s of recording 565 and 738 / 659 and 564 ms, stop to results 1,186 and 1,151 / 1,210 and 1,183 ms, 0 page
+errors. `learning.cjs` 132 of 132, `layout.cjs` 450 of 450, `call-iphone.cjs` passes (AI mocked). The reviewer was
+not run a third time on the join (one header line and one hook argument changed).
