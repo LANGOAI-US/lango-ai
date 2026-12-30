@@ -12,11 +12,14 @@ It adds what a browser tab cannot do:
    the report. A coach turned on by hand for the day is left on.
 
 It joins no call and sends no bot. It listens through this computer's microphone only, so it hears the
-learner (and, without headphones, whatever the speakers play). It does not record the computer's sound.
+learner, anyone else in the room and, without headphones, whatever the speakers play. It does not record the
+computer's sound.
 
 ## Rules it keeps (the same as the Live Coach everywhere)
 
 - Off until a tap. Noticing a call only shows a question.
+- A take, a call with Santa or a rehearsal call ends when Lango's window is closed, as in a browser tab. Only
+  the Live Coach goes on in the menu bar.
 - While it is on, the small window cannot be closed, and the menu bar icon shows a red dot.
 - The frame hears nothing. The page listens; the frame is told only "on", "listening" and how many
   conversations were saved. It logs nothing that was said and nothing about which apps were used.
@@ -50,6 +53,11 @@ to know whether the coach is on.
   microphone and a made-up list of apps using the microphone.
 
 ## Not done yet
+
+- A noise filter or another app that keeps the microphone open all day looks like one endless call: one
+  question, and later calls are not noticed. FaceTime probably uses a part of the system that is left out.
+- Any app that holds the microphone for five seconds is asked about (a voice memo too). It only asks.
+- Quitting while it listens loses what was not yet written up (the app asks first).
 
 - Never run on a real Mac: `mic-users.swift` has not been compiled, and a real call has not been noticed.
 - Windows: the app starts, but it does not notice calls there yet.

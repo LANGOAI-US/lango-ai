@@ -8,17 +8,27 @@
 // The frame hears nothing itself. The page listens (the same Live Coach as on the web), through this
 // computer's microphone only. The frame is told: on, listening, how many conversations were saved.
 // It logs nothing that was said, and nothing about which apps were used.
-const { app, BrowserWindow, Tray, Menu, ipcMain, shell, nativeImage, clipboard, session, screen, systemPreferences } = require('electron');
+const { app, BrowserWindow, Tray, Menu, ipcMain, shell, nativeImage, clipboard, session, screen, systemPreferences, dialog } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { spawn } = require('child_process');
 const detect = require('./detect');
 const { LANGS, NOTICE, say } = require('./words');
 
-const HOME = (process.env.LANGO_URL || 'https://lango-ai-alpha.vercel.app').replace(/\/$/, '');
+/** Browser tests only (scripts/e2e/desktop.cjs): a fake microphone, and a file that plays the part of "which apps have the microphone". Never in an installed app. */
+const TEST = !app.isPackaged && process.env.LANGO_TEST === '1';
+const LIVE_SITE = 'https://lango-ai-alpha.vercel.app';
+/** Another copy of the web app (a test link) can be opened while developing: https only, or this computer. An installed app always opens the live site. */
+function siteFromEnv() {
+  if (app.isPackaged || !process.env.LANGO_URL) return LIVE_SITE;
+  try {
+    const u = new URL(process.env.LANGO_URL);
+    if (u.protocol === 'https:' || (u.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(u.hostname))) return u.origin;
+  } catch {}
+  return LIVE_SITE;
+}
+const HOME = siteFromEnv();
 const ORIGIN = new URL(HOME).origin;
-/** Browser tests only (scripts/e2e/desktop.cjs): a fake microphone, and a file that plays the part of "which apps have the microphone". */
-const TEST = process.env.LANGO_TEST === '1';
 const FAKE_PROBE = TEST ? process.env.LANGO_FAKE_PROBE || '' : '';
 const MAC = process.platform === 'darwin';
 
@@ -37,20 +47,29 @@ let widgetReady = false;
 let tray = null;
 let quitting = false;
 
-/** What the page last said about the Live Coach. Never on until the page says so. */
-let live = { on: false, listening: false, saved: 0, note: '', lang: 'en' };
-/** The call being noticed. answered: the person already said yes or no for this call. */
-let call = { active: false, app: '', answered: false };
+/** What the page last said about the Live Coach. busy: another part of Lango (a take, a call with Santa) has the microphone. */
+let live = { on: false, listening: false, saved: 0, note: '', lang: 'en', busy: false };
+/** The page in the window has said hello (it carries DesktopBridge). Until then the frame knows nothing about the coach. */
+let bridged = false;
+/** The call being noticed. */
+let call = { active: false, app: '' };
 /** The coach was turned on from the question about a call, so the end of that call turns it off. */
 let byCall = false;
 /** A tap on "Turn on Lango" in the small window is on its way to the page. */
 let pendingByCall = false;
+let pendingTimer = null;
+/** A "turn on" is on its way to the page: a second tap is not sent on top of it. */
+let turningOn = 0;
+let crashes = 0;
 /** What the small window shows: '' (hidden), 'ask', 'on', 'ended', 'mic'. */
 let view = '';
 let copied = false;
 let copiedTimer = null;
 let detectState = detect.idle();
-let probe = { available: false, users: [] };
+/** paused: the helper stopped and is being started again; until it speaks, nothing is concluded about the call. */
+let probe = { available: false, users: [], paused: false };
+/** The microphone is open or about to be: the sign must show. `on` goes false a moment before the microphone really closes. */
+const active = (l = live) => l.on || l.listening;
 
 const settingsFile = () => path.join(app.getPath('userData'), 'lango-desktop.json');
 let settings = { askOnCall: true };
@@ -74,24 +93,34 @@ function createMain() {
     icon: path.join(__dirname, 'assets', 'icon.png'),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false,
-      // The page keeps listening and sending while its window is hidden behind a call or closed to the menu bar.
-      backgroundThrottling: false,
+      // A hidden window is told it is hidden, like a hidden browser tab, so a take or a call with Santa ends when
+      // the window is closed. Only while the Live Coach alone is listening is that lifted (see throttle()).
+      backgroundThrottling: true,
     },
   });
   main.once('ready-to-show', () => { if (!process.argv.includes('--hidden')) main.show(); });
   // Closing the window keeps Lango in the menu bar. Quit (menu, or Cmd+Q) really ends it.
-  main.on('close', (e) => { if (!quitting) { e.preventDefault(); main.hide(); } });
+  main.on('close', (e) => {
+    if (quitting) return;
+    e.preventDefault();
+    main.hide();
+    // A page that cannot tell the frame what it is doing is loaded afresh when its window is closed, so that
+    // nothing in it keeps listening where no sign can show it.
+    if (!bridged) main.webContents.reload();
+  });
   const wc = main.webContents;
   // Links to other sites open in the person's browser. Lango's window only ever shows Lango.
   wc.setWindowOpenHandler(({ url }) => { if (/^https:\/\//.test(url)) shell.openExternal(url); return { action: 'deny' }; });
-  wc.on('will-navigate', (e, url) => {
+  const stay = (e, url) => {
     if (originOf(url) === ORIGIN) return;
     e.preventDefault();
     if (/^https:\/\//.test(url)) shell.openExternal(url);
-  });
+  };
+  wc.on('will-navigate', stay);
+  wc.on('will-redirect', stay);
   // The page is gone (reload, or it could not be reached): the coach in it is gone too.
   wc.on('did-start-navigation', (_e, _url, inPlace, mainFrame) => { if (mainFrame && !inPlace) pageGone(); });
-  wc.on('render-process-gone', () => { pageGone(); if (!quitting) wc.reload(); });
+  wc.on('render-process-gone', () => { pageGone(); crashes += 1; if (!quitting && crashes <= 3) wc.reload(); });
   wc.on('did-fail-load', (_e, code, _desc, url, mainFrame) => {
     if (!mainFrame || code === -3 || originOf(url) !== ORIGIN) return; // -3: the load was replaced by another one
     const page = fs.readFileSync(path.join(__dirname, 'offline.html'), 'utf8').replace('href="#"', `href="${HOME}/"`);
@@ -100,29 +129,51 @@ function createMain() {
   wc.loadURL(`${HOME}/`);
 }
 
-function showMain(route) {
+function showMain() {
   if (!main || main.isDestroyed()) return;
-  if (route && onLango()) main.webContents.loadURL(`${HOME}${route}`);
   if (main.isMinimized()) main.restore();
   main.show();
   main.focus();
 }
 
 function pageGone() {
+  bridged = false;
+  clearPending();
+  setLiveState({ on: false, listening: false, saved: 0, note: '', lang: live.lang, busy: false });
+}
+
+function clearPending() {
   pendingByCall = false;
-  setLiveState({ on: false, listening: false, saved: 0, note: '', lang: live.lang });
+  turningOn = 0;
+  clearTimeout(pendingTimer);
+}
+
+/**
+ * Whether the hidden page is told that it is hidden. It is, except while the Live Coach alone is listening:
+ * then the page must keep its timers and its network to send what it hears. When another part of Lango has
+ * the microphone (a take, a call with Santa), the page is told again, and those stop as they do in a browser.
+ */
+function throttle() {
+  if (main && !main.isDestroyed()) main.webContents.setBackgroundThrottling(!(active() && !live.busy));
 }
 
 /** The person's tap, passed to the page. Turning on may need their answer in Lango's window (the AI agreement). */
 function command(c) {
-  if (!onLango()) { showMain(); return; }
+  if (!onLango() || !bridged) { showMain(); return; }
+  if (c === 'on') {
+    if (live.on || Date.now() - turningOn < 30000) return;
+    turningOn = Date.now();
+    // Not on after a moment: the page is asking something first (the AI agreement). Show it.
+    setTimeout(() => { if (turningOn && !live.on && view !== 'mic') showMain(); }, 2500);
+  }
   main.webContents.send('lango:command', c);
-  if (c === 'on') setTimeout(() => { if (!live.on && view !== 'mic') showMain(); }, 1500);
 }
 
 ipcMain.on('lango:state', (e, s) => {
   if (!fromLango(e) || !s || typeof s !== 'object') return;
+  bridged = true;
   setLiveState({
+    busy: s.busy === true,
     on: s.on === true, listening: s.listening === true,
     saved: Number.isFinite(s.saved) ? Math.max(0, Math.min(9999, Math.round(s.saved))) : 0,
     note: ['mic', 'lost', 'load'].includes(s.note) ? s.note : '',
@@ -130,25 +181,23 @@ ipcMain.on('lango:state', (e, s) => {
   });
 });
 
-ipcMain.on('lango:switched', (e, on, ok) => {
-  if (!fromLango(e)) return;
-  if (on && !ok) {
-    const asked = pendingByCall;
-    pendingByCall = false;
-    // It could not be turned on. Say why where the person is looking.
-    if (live.note === 'mic' && asked) { view = 'mic'; refresh(); } else if (!live.on) showMain();
-  }
+ipcMain.on('lango:switched', (e, on, ok, note) => {
+  if (!fromLango(e) || !on) return;
+  const asked = pendingByCall;
+  if (ok) { turningOn = 0; return; }
+  clearPending();
+  // It could not be turned on. Say why where the person is looking.
+  if (note === 'mic' && asked) { view = 'mic'; refresh(); } else if (!live.on) showMain();
 });
 
 function setLiveState(next) {
   const was = live;
   live = next;
-  if (next.on && !was.on) { byCall = pendingByCall; pendingByCall = false; view = 'on'; if (call.active) call.answered = true; }
-  if (!next.on && was.on) {
-    // Turned off by the person (here or in Lango), or by the end of the call (then 'ended' is already set).
-    if (view === 'on') view = next.note === 'mic' ? 'mic' : '';
-    byCall = false;
-  }
+  if (next.on && !was.on) { byCall = pendingByCall && call.active; clearPending(); view = 'on'; }
+  if (!next.on && was.on) byCall = false;
+  // Turned off by the person (here or in Lango), or by the end of the call (then 'ended' is already set).
+  if (!active(next) && active(was) && view === 'on') view = next.note === 'mic' ? 'mic' : '';
+  throttle();
   refresh();
 }
 
@@ -166,7 +215,11 @@ function createWidget() {
   const area = screen.getPrimaryDisplay().workArea;
   widget.setPosition(area.x + area.width - 340 - 20, area.y + 20);
   // It is the sign that Lango is listening: while the coach is on it cannot be closed, only moved.
-  widget.on('close', (e) => { if (!quitting) { e.preventDefault(); if (!live.on) { view = ''; refresh(); } } });
+  widget.on('close', (e) => { if (!quitting) { e.preventDefault(); if (!active()) { view = ''; refresh(); } } });
+  // Hidden by something else (Hide in the app menu): while it has something to say, it comes back.
+  widget.on('hide', () => { if (!quitting && model()) setTimeout(refresh, 0); });
+  // Its page crashed: load it again, so the sign and "Turn off" are never a blank box.
+  widget.webContents.on('render-process-gone', () => { widgetReady = false; if (!quitting) widget.webContents.reload(); });
   widget.webContents.on('will-navigate', (e) => e.preventDefault());
   widget.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   widget.loadFile(path.join(__dirname, 'widget.html'));
@@ -176,8 +229,14 @@ ipcMain.on('widget:ready', (e) => { if (widget && e.sender === widget.webContent
 
 ipcMain.on('widget:press', (e, id) => {
   if (!widget || e.sender !== widget.webContents) return;
-  if (id === 'on') { call.answered = true; pendingByCall = true; command('on'); }
-  else if (id === 'later') { call.answered = true; view = ''; refresh(); }
+  if (id === 'on') {
+    if (pendingByCall || !call.active) return;
+    pendingByCall = true;
+    clearTimeout(pendingTimer);
+    pendingTimer = setTimeout(() => { pendingByCall = false; }, 60000);
+    command('on');
+  }
+  else if (id === 'later') { view = ''; refresh(); }
   else if (id === 'off') { command('off'); }
   else if (id === 'notice') {
     // It says "Copied" only once the note really is on the clipboard.
@@ -188,7 +247,13 @@ ipcMain.on('widget:press', (e, id) => {
       refresh();
     }, () => {});
   }
-  else if (id === 'open') { const done = view === 'ended'; view = ''; refresh(); showMain(done ? '/weekly' : undefined); }
+  else if (id === 'open') {
+    // The report opens inside the page, without loading it again: it may still be writing up the call.
+    if (view === 'ended' && onLango() && bridged) main.webContents.send('lango:command', 'report');
+    view = '';
+    refresh();
+    showMain();
+  }
   else if (id === 'close') { view = ''; refresh(); }
 });
 
@@ -196,9 +261,9 @@ ipcMain.on('widget:press', (e, id) => {
 function model() {
   const base = { lang: live.lang, rtl: live.lang === 'ar' };
   const savedLine = live.saved === 1 ? t('1 conversation added to your report.') : live.saved > 1 ? t('{n} conversations added to your report.', { n: live.saved }) : '';
-  if (live.on) {
+  if (active()) {
     return { ...base, view: 'on', dot: live.listening ? 'live' : 'idle', title: live.listening ? t('Lango is listening') : t('Lango is paused'),
-      sub: copied ? t('Copied. Paste it in the chat.') : live.note === 'lost' ? t('Part of what was heard could not be sent.') : savedLine || t('Wear headphones so it hears only you.'),
+      sub: copied ? t('Copied. Paste it in the chat.') : live.note === 'lost' ? t('Part of what was heard could not be sent.') : savedLine || t('With headphones, it does not hear the other people in the call.'),
       primary: { id: 'off', label: t('Turn off') }, secondary: { id: 'notice', label: t('Copy a note for the call') } };
   }
   if (view === 'ask') return { ...base, view, dot: 'none', title: t('A call seems to have started in {app}.', { app: call.app }), sub: t('Turn on Lango to see how you speak in it.'), primary: { id: 'on', label: t('Turn on Lango') }, secondary: { id: 'later', label: t('Not now') } };
@@ -223,21 +288,28 @@ function refresh() {
 
 function drawTray() {
   if (!tray) return;
-  tray.setImage(nativeImage.createFromPath(path.join(__dirname, 'assets', live.on ? 'tray-on.png' : 'tray.png')));
-  tray.setToolTip(live.on ? (live.listening ? t('Lango is listening') : t('Lango is paused')) : 'Lango AI');
-  const items = [
-    { label: live.on ? (live.listening ? t('Lango is listening') : t('Lango is paused')) : t('Live Coach is off'), enabled: false },
-    live.on ? { label: t('Turn off Live Coach'), click: () => command('off') } : { label: t('Turn on Live Coach'), click: () => command('on') },
-    { type: 'separator' },
+  const on = active();
+  tray.setImage(nativeImage.createFromPath(path.join(__dirname, 'assets', on ? 'tray-on.png' : 'tray.png')));
+  tray.setToolTip(on ? (live.listening ? t('Lango is listening') : t('Lango is paused')) : 'Lango AI');
+  const items = [];
+  // Until the page has said hello the frame does not know, so it does not say "off".
+  if (bridged) {
+    items.push(
+      { label: on ? (live.listening ? t('Lango is listening') : t('Lango is paused')) : t('Live Coach is off'), enabled: false },
+      on ? { label: t('Turn off Live Coach'), click: () => command('off') } : { label: t('Turn on Live Coach'), click: () => command('on') },
+      { type: 'separator' },
+    );
+  }
+  items.push(
     { label: t('Open Lango'), click: () => showMain() },
     probe.available
       ? { label: t('Ask me when a call starts'), type: 'checkbox', checked: settings.askOnCall, click: (item) => { settings.askOnCall = item.checked; saveSettings(); if (!item.checked && view === 'ask') { view = ''; refresh(); } } }
       : { label: t('Noticing calls is not available on this computer yet'), enabled: false },
-  ];
+  );
   if (MAC || process.platform === 'win32') {
     items.push({ label: t('Open Lango when I log in'), type: 'checkbox', checked: app.getLoginItemSettings().openAtLogin, click: (item) => app.setLoginItemSettings({ openAtLogin: item.checked, args: ['--hidden'] }) });
   }
-  items.push({ type: 'separator' }, { label: t('Quit Lango'), click: () => { quitting = true; app.quit(); } });
+  items.push({ type: 'separator' }, { label: t('Quit Lango'), click: () => app.quit() });
   tray.setContextMenu(Menu.buildFromTemplate(items));
 }
 
@@ -261,7 +333,7 @@ function startProbe() {
   }
   const root = ownRoot();
   setInterval(() => {
-    if (!probe.available) return;
+    if (!probe.available || probe.paused) return;
     const r = detect.step(detectState, detect.others(probe.users, root), Date.now());
     detectState = r.state;
     if (r.event && r.event.type === 'start') callStarted(r.event.app);
@@ -282,13 +354,14 @@ function runHelper(helper, restarts) {
       try {
         const msg = JSON.parse(line);
         if (msg.unsupported) { probe.available = false; probe.users = []; drawTray(); }
-        else if (Array.isArray(msg.users)) { const first = !probe.available; probe.available = true; probe.users = msg.users; if (first) drawTray(); }
+        else if (Array.isArray(msg.users)) { const first = !probe.available; probe.available = true; probe.paused = false; probe.users = msg.users; restarts = 0; if (first) drawTray(); }
       } catch {}
     }
   });
   child.on('error', () => {});
   child.on('exit', () => {
-    probe.users = [];
+    // Not knowing is not "the call ended": nothing is concluded until the helper speaks again.
+    probe.paused = true;
     if (quitting) return;
     // It stopped by itself: start it again a few times, then say that calls are not noticed.
     if (restarts < 3) setTimeout(() => runHelper(helper, restarts + 1), 5000);
@@ -298,13 +371,16 @@ function runHelper(helper, restarts) {
 }
 
 function callStarted(name) {
-  call = { active: true, app: name, answered: live.on };
+  call = { active: true, app: name };
   // Only a question. The coach stays off until "Turn on Lango" is tapped.
-  if (!live.on && settings.askOnCall) { view = 'ask'; refresh(); }
+  if (!active() && settings.askOnCall) { view = 'ask'; refresh(); }
 }
 
 function callEnded() {
-  call = { active: false, app: '', answered: false };
+  call = { active: false, app: '' };
+  // A "Turn on Lango" that was still waiting for an answer in Lango's window no longer belongs to a call.
+  pendingByCall = false;
+  clearTimeout(pendingTimer);
   if (view === 'ask') view = '';
   // The coach that was turned on for this call ends with it. One turned on for the day stays on.
   if (live.on && byCall) { view = 'ended'; command('off'); }
@@ -317,7 +393,17 @@ if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
   app.on('second-instance', () => showMain());
-  app.on('before-quit', () => { quitting = true; });
+  // Quitting while it listens loses what has not been written up yet: ask first.
+  let sure = false;
+  app.on('before-quit', (e) => {
+    if (active() && !sure && !TEST) {
+      e.preventDefault();
+      dialog.showMessageBox({ type: 'question', message: t('Lango is listening'), detail: t('If you quit now, what it has not written up yet is lost.'), buttons: [t('Quit Lango'), t('Keep listening')], defaultId: 1, cancelId: 1 })
+        .then((r) => { if (r.response === 0) { sure = true; app.quit(); } });
+      return;
+    }
+    quitting = true;
+  });
   app.on('activate', () => showMain());
   // It lives in the menu bar: closing every window does not end it.
   app.on('window-all-closed', () => {});
@@ -350,4 +436,4 @@ if (!app.requestSingleInstanceLock()) {
 }
 
 // For the browser test only: lets it read what the frame believes, without touching the screen.
-if (TEST) global.__lango = { state: async () => ({ live, call, byCall, view, probe: { available: probe.available }, model: model(), widgetVisible: !!widget && widget.isVisible(), mainVisible: !!main && main.isVisible(), clipboard: String(await Promise.resolve(clipboard.readText()).catch(() => '')) }) };
+if (TEST) global.__lango = { state: async () => ({ live, call, byCall, view, bridged, throttled: !!main && main.webContents.getBackgroundThrottling(), probe: { available: probe.available }, model: model(), widgetVisible: !!widget && widget.isVisible(), mainVisible: !!main && main.isVisible(), clipboard: String(await Promise.resolve(clipboard.readText()).catch(() => '')) }) };

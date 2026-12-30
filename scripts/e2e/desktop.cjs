@@ -86,6 +86,13 @@ async function launch(lang) {
 }
 
 (async () => {
+  console.log('0. Electron itself: what a hidden window is told (plain Electron, without the test tool)');
+  {
+    const out = require('child_process').spawnSync(ELECTRON, ['--no-sandbox', path.join(APP, 'test', 'hidden-probe.js')], { encoding: 'utf8', timeout: 60000 }).stdout || '';
+    const m = /PROBE (.*)/.exec(out); const r = m ? JSON.parse(m[1]) : null;
+    check('hidden with the switch on: the page is told; with it off: it is kept awake', !!r && r.shown === 'visible' && r.hidden === 'hidden' && r.keptAwake === 'visible' && r.hiddenAgain === 'hidden', r || out.slice(-300));
+  }
+
   console.log('A. Opening the app: Lango is shown, and nothing listens');
   const a = await launch('en');
   {
@@ -96,6 +103,13 @@ async function launch(lang) {
     check('before any tap: coach off, no small window, no microphone, no AI call', !s.live.on && !s.widgetVisible && (await a.page.evaluate(() => window.__mics)) === 0 && api.length === 0, { s, api });
     check('the camera is refused', await a.page.evaluate(() => navigator.mediaDevices.getUserMedia({ video: true }).then((m) => { m.getTracks().forEach((x) => x.stop()); return false; }, () => true)));
     await a.page.evaluate(() => { window.__mics = 0; });
+    // With the coach off, a hidden window is told it is hidden, as a browser tab is. That is what ends a take or
+    // a call with Santa when Lango's window is closed (those guards are the web app's own, tested elsewhere).
+    const hide = (yes) => a.app.evaluate(({ BrowserWindow }, y) => { const w = BrowserWindow.getAllWindows().find((x) => x.getBounds().width > 400); if (y) w.hide(); else w.show(); }, yes);
+    await hide(true); await sleep(300);
+    check('coach off: a hidden window would be told it is hidden', (await a.st()).throttled === true);
+    await hide(false); await sleep(300);
+    check('the frame knows the page can report to it', (await a.st()).bridged === true);
   }
 
   console.log('B. Another app opens the microphone: the frame asks, and does nothing else');
@@ -133,12 +147,13 @@ async function launch(lang) {
     check('nothing is cut off in it', f.over <= 0 && f.tall <= 0 && !f.cut, f);
     await a.shot('on-en');
 
-    await a.app.evaluate(({ BrowserWindow }) => { BrowserWindow.getAllWindows().find((w) => w.getTitle() !== 'Lango AI' || w.getBounds().width > 400).hide(); });
+    await a.app.evaluate(({ BrowserWindow }) => { BrowserWindow.getAllWindows().find((w) => w.getBounds().width > 400).hide(); });
     const hidden = await a.st();
     const before = api.filter((x) => x === 'transcribe').length;
     await sleep(8000);
     const after = api.filter((x) => x === 'transcribe').length;
     check("with Lango's window hidden, it keeps listening and sending parts", !hidden.mainVisible && after - before >= 2 && (await a.st()).live.listening, { mainVisible: hidden.mainVisible, before, after });
+    check('coach on: the hidden page is kept awake', (await a.st()).throttled === false);
     check('the small window is still there', (await a.st()).widgetVisible);
 
     await a.app.evaluate(({ BrowserWindow }) => { BrowserWindow.getAllWindows().find((w) => w.getBounds().width <= 400).close(); });
@@ -156,17 +171,19 @@ async function launch(lang) {
     a.mic([]);
     const s = await a.until((x) => !x.live.on && x.view === 'ended', 15000);
     check('the coach is turned off and the small window says the call ended', !!s && s.widgetVisible && s.model.title.startsWith('The call ended'), s && s.model);
-    const done = await a.until((x) => x.live.saved >= 1 && x.view === 'ended', 20000);
-    check('what was heard becomes a conversation in the report', !!done && /conversation/.test(done.model.sub) && api.includes('analyze'), done ? done.model : api.slice(-5));
     await a.shot('ended-en');
+    // Tapped at once, while the page may still be writing up the call: nothing may be lost.
+    await a.page.evaluate(() => { window.__same = true; });
+    await a.small.getByRole('button', { name: 'See how you did' }).click();
+    const o = await a.until((x) => x.mainVisible && !x.widgetVisible);
+    await a.page.waitForURL(/\/weekly/, { timeout: 8000 }).catch(() => {});
+    check('"See how you did" opens Lango on the report, without loading the page again', !!o && /\/weekly/.test(a.page.url()) && (await a.page.evaluate(() => window.__same === true)), a.page.url());
+    const done = await a.until((x) => x.live.saved >= 1, 20000);
+    check('what was heard still becomes a conversation in the report', !!done && api.includes('analyze') && (await a.page.evaluate(() => JSON.parse(localStorage.getItem('lango:v1')).sessions.length)) >= 1, api.slice(-5));
     const mics = await a.page.evaluate(() => window.__mics);
     const sent = api.length;
     await sleep(7000);
     check('after that the microphone stays closed and nothing more is sent', api.length === sent && (await a.page.evaluate(() => window.__mics)) === mics, api.slice(sent));
-    await a.small.getByRole('button', { name: 'See how you did' }).click();
-    const o = await a.until((x) => x.mainVisible && !x.widgetVisible);
-    await a.page.waitForURL(/\/weekly/, { timeout: 8000 }).catch(() => {});
-    check('"See how you did" opens Lango on the report', !!o && /\/weekly/.test(a.page.url()), a.page.url());
   }
 
   console.log('E. Turned on by hand for the day: a call does not turn it off');
@@ -187,6 +204,7 @@ async function launch(lang) {
     await a.small.getByRole('button', { name: 'Turn off' }).click();
     const off = await a.until((x) => !x.live.on && !x.widgetVisible);
     check('"Turn off" in the small window turns it off and the window goes', !!off);
+    check('and a hidden window is told it is hidden again', (await a.st()).throttled === true);
     check('no page error', a.page.errs.length === 0, a.page.errs);
   }
   await a.app.close();

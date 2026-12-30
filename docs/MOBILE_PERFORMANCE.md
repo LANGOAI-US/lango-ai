@@ -592,3 +592,19 @@ One run of `node scripts/perf/measure.cjs <dir> 3`: start bundle 663,819 bytes g
 198 ms, 10 s of recording 472 ms of script with 0 long tasks, stop to results 1,037 ms, memory 14.9 MB, 0 page errors.
 On 320 x 568 with six kinds of mistakes and a filler word the start button is on the first screen (tested with a
 seeded account, AI mocked). Not measured: a real phone, Safari with its toolbars, a screen reader.
+
+## Laptop app, first version (30 December 2026, not live)
+
+The laptop app is a separate folder (`desktop/`, Electron) and is not part of the phone or web bundle. The web app
+gains one small component, `DesktopBridge`, which mounts nothing outside the laptop app. `node scripts/perf/measure.cjs
+<dir>` (3 runs), twice on this branch: start bundle 668,039 and 668,096 bytes gzip (budget 680,000; master was not
+built next to it), cold load 3,108 / 3,250 ms, script while idle 14 / 13 ms in 6 s, tab switch 188 / 208 ms, opening
+Practice 163 / 226 ms with 0 server calls and 0 recordings loaded, long tasks opening Practice 0 / 1 (the second run
+shared the machine with the type check and lint; that screen's code is unchanged), Learning records 203 / 231 ms,
+10 s of recording 522 / 528 ms of script with 0 long tasks, stop to results 1,032 / 1,169 ms, memory 14.9 MB, 0 page
+errors. `learning.cjs` 127 of 127, `layout.cjs` 375 of 375, `desktop.cjs` 47 of 47 (all AI mocked, fake microphone,
+and for the laptop app a made-up list of apps using the microphone, on Linux).
+
+Not tested: the laptop app on a real Mac (its helper `native/mic-users.swift` has not been compiled, no real call
+was noticed, the macOS microphone question and the small window over a full-screen call were not seen), Windows,
+a real phone and Safari.
