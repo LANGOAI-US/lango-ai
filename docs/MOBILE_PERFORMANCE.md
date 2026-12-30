@@ -674,3 +674,26 @@ member card, PRO mark, both Home notes) were also opened at 320 px in five langu
 of 30 without sideways scrolling. Not tested: a real phone, Safari, the real Stripe, the free plan's 5-minute
 stop from start to end, the Live Coach's 15 minutes with a real microphone over real time (the test sets the
 count), and `santa-iphone.cjs` / `call-iphone.cjs` on this last change (their code was not touched).
+
+After the merge with master (the paywall, switched off) and the Pro lock on the meeting switch (`mayUse('meeting')`,
+always true while the paywall is off), measured once more with nothing else running, master built next
+to it on the same machine and in the same minutes (headless Chromium, AI mocked, 3 runs each). This machine
+was slower than the one used in the morning, so both read over several timing budgets; the comparison is what
+counts:
+
+| | master | this branch | budget |
+| --- | --- | --- | --- |
+| Start bundle gzip | 673,854 | 674,350 (+496) | 680,000 |
+| Cold load | 4,730 ms | 4,377 ms | 3,800 |
+| Idle script, 6 s | 23 ms | 23 ms | 20 |
+| Tab switch | 454 ms | 442 ms | 350 |
+| Practice opens | 348 ms | 326 ms | 400 |
+| Learning records | 444 ms | 403 ms | 450 |
+| 10 s of recording, script | 977 ms | 919 ms | 650 |
+| Stop to results | 1,615 ms | 1,639 ms | 1,400 |
+| Heap after | 14.9 MB | 14.9 MB | 30 |
+
+The branch is not slower than master anywhere beyond noise, and adds 496 bytes to the start bundle. The start
+bundle has about 5,600 bytes left under its budget: the next feature must not add to it. The timings over
+budget are the same on master, so they are this machine's, not a pass: they should be measured again on the
+usual machine. `meeting.cjs` 25 of 25, `layout.cjs` 420 of 420, `learning.cjs` 127 of 127 on this build.
