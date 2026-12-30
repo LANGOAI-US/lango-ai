@@ -10,8 +10,15 @@ import { speechClock } from '@/lib/voice';
 import type { Look } from '@/lib/look';
 
 // Everything a screen needs to show a face comes from this one file (see `useFace` in the screens).
-export { fullLook, HAIR, HAIR_COLOR, BEARD, AGE } from '@/lib/look';
+export { fullLook, HAIR, HAIR_COLOR, BEARD, AGE, EYES, EYE_COLOR } from '@/lib/look';
 /** The wall behind the person, by what they wear. */
+const EYE_SHAPE: Record<Look['eyes'], { w: number; h: number; iris: number }> = {
+  round: { w: 19, h: 16, iris: 10 },
+  almond: { w: 23, h: 12, iris: 10 },
+  wide: { w: 22, h: 20, iris: 12 },
+  narrow: { w: 21, h: 9, iris: 8 },
+};
+export const IRIS: Record<Look['eyeColor'], string> = { dark: '#2A2233', brown: '#6B3E22', hazel: '#8F6B2C', green: '#3E7B4C', blue: '#3B6FB3', grey: '#7B8794' };
 export const ROOM: Record<Look['outfit'], [string, string]> = { suit: ['#C9D4F2', '#8E9DD6'], shirt: ['#FBD9C6', '#F0A98F'], casual: ['#FCE7A8', '#F4B95F'] };
 
 const NATIVE = Platform.OS !== 'web';
@@ -141,6 +148,15 @@ export function CallCharacter({ look, gender, mood = 'idle', line, lineKey, size
   // and large face on one call) must not share gradient ids, or a hidden copy's gradients leave the visible one blank.
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
   const id = `cc${uid}${look.skin}${look.hairColor}${look.hair}${look.outfit}`;
+  // The eye's shape: its size, the iris size, and for almond eyes a leaf shape (the outer corners pointed).
+  const eye = EYE_SHAPE[look.eyes] || EYE_SHAPE.round;
+  const iris = IRIS[look.eyeColor] || IRIS.dark;
+  const eyeRadius = (left: boolean) =>
+    look.eyes === 'almond'
+      ? left
+        ? { borderTopRightRadius: eye.h * k, borderBottomLeftRadius: eye.h * k, borderTopLeftRadius: 3 * k, borderBottomRightRadius: 3 * k }
+        : { borderTopLeftRadius: eye.h * k, borderBottomRightRadius: eye.h * k, borderTopRightRadius: 3 * k, borderBottomLeftRadius: 3 * k }
+      : { borderRadius: (eye.h / 2 + 1) * k };
   const browTilt = look.mood === 'serious' ? 9 : look.mood === 'friendly' ? -6 : 0;
   const smile = look.mood === 'friendly' ? 'M103 147 Q120 163 137 147' : look.mood === 'serious' ? 'M106 153 Q120 150 134 153' : 'M105 150 Q120 157 135 150';
 
@@ -251,9 +267,11 @@ export function CallCharacter({ look, gender, mood = 'idle', line, lineKey, size
         <Animated.View style={[at(141, 99, 24, 5.5), { backgroundColor: browColor, borderRadius: 3 * k, transform: [{ translateY: browY }, { rotate: `${-browTilt}deg` }] }]} />
         {/* Eyes */}
         {[99, 141].map((x) => (
-          <Animated.View key={x} style={[at(x, 116, 19, 16), styles.eye, { borderRadius: 9 * k, transform: [{ scaleY: blink }] }]}>
-            <Animated.View style={{ width: 10 * k, height: 10 * k, borderRadius: 5 * k, backgroundColor: '#2A2233', transform: [{ translateY: eyeY }] }}>
-              <View style={{ position: 'absolute', top: 1.5 * k, left: 5.5 * k, width: 3 * k, height: 3 * k, borderRadius: 2 * k, backgroundColor: '#FFFFFF' }} />
+          <Animated.View key={x} style={[at(x, 116, eye.w, eye.h), styles.eye, eyeRadius(x < 120), { transform: [{ scaleY: blink }] }]}>
+            {/* The coloured iris, its dark pupil and a light spot. */}
+            <Animated.View style={{ width: eye.iris * k, height: eye.iris * k, borderRadius: eye.iris * k, backgroundColor: iris, alignItems: 'center', justifyContent: 'center', transform: [{ translateY: eyeY }] }}>
+              {look.eyeColor !== 'dark' ? <View style={{ width: eye.iris * 0.5 * k, height: eye.iris * 0.5 * k, borderRadius: eye.iris * k, backgroundColor: '#1D1722' }} /> : null}
+              <View style={{ position: 'absolute', top: eye.iris * 0.15 * k, left: eye.iris * 0.55 * k, width: 3 * k, height: 3 * k, borderRadius: 2 * k, backgroundColor: '#FFFFFF' }} />
             </Animated.View>
           </Animated.View>
         ))}

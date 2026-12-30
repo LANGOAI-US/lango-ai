@@ -51,3 +51,12 @@ test('a call starts by itself only right after the tap on "Call", and only once'
   armCall(1000);
   assert.equal(takeCall(20000), false, 'the tap was too long ago');
 });
+
+test('eye shape and colour are kept when known and default to round and dark', () => {
+  assert.deepEqual(cleanLook({ eyes: 'almond', eyeColor: 'green' }), { eyes: 'almond', eyeColor: 'green' });
+  assert.equal(cleanLook({ eyes: 'square', eyeColor: 'purple' }), undefined);
+  const plain = fullLook({ hair: 'short' }, 'Sam', 'male');
+  assert.equal(plain.eyes, 'round');
+  assert.equal(plain.eyeColor, 'dark');
+  assert.equal(fullLook({ eyes: 'wide', eyeColor: 'blue' }, 'Sam', 'male').eyes, 'wide');
+});

@@ -9,6 +9,8 @@ export const BEARD = ['none', 'short', 'full'] as const;
 export const AGE = ['young', 'adult', 'older'] as const;
 export const OUTFIT = ['suit', 'shirt', 'casual'] as const;
 export const MOOD = ['friendly', 'neutral', 'serious'] as const;
+export const EYES = ['round', 'almond', 'wide', 'narrow'] as const;
+export const EYE_COLOR = ['dark', 'brown', 'hazel', 'green', 'blue', 'grey'] as const;
 
 export type Look = {
   /** Skin tone, 1 (lightest) to 5 (darkest). */
@@ -20,6 +22,9 @@ export type Look = {
   age: (typeof AGE)[number];
   outfit: (typeof OUTFIT)[number];
   mood: (typeof MOOD)[number];
+  /** The eyes' shape and colour (chosen on My mirror); 'round' and 'dark' when not chosen. */
+  eyes: (typeof EYES)[number];
+  eyeColor: (typeof EYE_COLOR)[number];
 };
 /** Only what is known about the person. */
 export type LookHint = Partial<Look>;
@@ -40,6 +45,8 @@ export function cleanLook(raw: unknown): LookHint | undefined {
     ...(one(AGE, r.age) ? { age: one(AGE, r.age) } : null),
     ...(one(OUTFIT, r.outfit) ? { outfit: one(OUTFIT, r.outfit) } : null),
     ...(one(MOOD, r.mood) ? { mood: one(MOOD, r.mood) } : null),
+    ...(one(EYES, r.eyes) ? { eyes: one(EYES, r.eyes) } : null),
+    ...(one(EYE_COLOR, r.eyeColor) ? { eyeColor: one(EYE_COLOR, r.eyeColor) } : null),
   };
   return Object.keys(out).length ? out : undefined;
 }
@@ -73,5 +80,7 @@ export function fullLook(hint: LookHint | undefined | null, name: string, gender
     age,
     outfit: hint?.outfit || 'shirt',
     mood: hint?.mood || 'neutral',
+    eyes: hint?.eyes || 'round',
+    eyeColor: hint?.eyeColor || 'dark',
   };
 }
