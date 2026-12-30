@@ -14,7 +14,7 @@ import { colors } from './theme';
 
 /** The words the window shows, already in the app language. */
 /** lost, mic: what went wrong, said here too, because in a meeting this window is all the person looks at. */
-export type FloatWords = { name: string; listening: string; paused: string; tip: string; one: string; many: (n: number) => string; off: string; lost: string; mic: string; close: string; lang: string; rtl: boolean };
+export type FloatWords = { name: string; listening: string; paused: string; tip: string; one: string; many: (n: number) => string; off: string; tell: string; told: string; notice: () => string; lost: string; mic: string; close: string; lang: string; rtl: boolean };
 
 type Pip = { requestWindow: (o: { width: number; height: number }) => Promise<Window>; window: Window | null };
 const pip = (): Pip | null => (Platform.OS === 'web' && typeof window !== 'undefined' ? (window as unknown as { documentPictureInPicture?: Pip }).documentPictureInPicture ?? null : null);
@@ -77,7 +77,15 @@ async function open(words: FloatWords): Promise<boolean> {
   const title = el('div', 'font-size:15px;font-weight:700;line-height:20px', text);
   const sub = el('div', 'font-size:12px;line-height:16px;opacity:.72;margin-top:2px', text);
   title.setAttribute('role', 'status');
-  const off = el('button', `border:0;border-radius:999px;min-height:36px;padding:0 16px;font:600 13px system-ui,-apple-system,'Segoe UI',sans-serif;color:#fff;background:${colors.brand};cursor:pointer`, d.body);
+  const btn = (bg: string) => `flex:1;min-width:0;border:0;border-radius:999px;min-height:36px;padding:0 10px;font:600 12.5px system-ui,-apple-system,'Segoe UI',sans-serif;color:#fff;background:${bg};cursor:pointer`;
+  const buttons = el('div', 'display:flex;gap:8px', d.body);
+  // The notice for the people in the meeting: copied here, pasted by the person into the meeting's chat.
+  const say = el('button', btn('rgba(255,255,255,.16)'), buttons);
+  say.textContent = words.tell;
+  say.addEventListener('click', () => {
+    w.navigator.clipboard?.writeText(words.notice()).then(() => { say.textContent = words.told; }, () => {});
+  });
+  const off = el('button', btn(colors.brand), buttons);
   off.addEventListener('click', () => { if (getLive().on) setLive({ on: false }); else closeFloat(); });
 
   const draw = () => {
@@ -88,6 +96,7 @@ async function open(words: FloatWords): Promise<boolean> {
       title.textContent = words.mic;
       sub.textContent = '';
       off.textContent = words.close;
+      say.style.display = 'none';
       return;
     }
     if (!live.on) { closeFloat(); return; }
