@@ -276,13 +276,16 @@ function StoryTour({ uri, poster, onClose }: { uri: string; poster: string; onCl
         ) : null}
       </Pressable>
 
-      <View pointerEvents="box-none" style={[styles.storyTop, { paddingTop: insets.top + 8 }]}>
-        <LinearGradient colors={['rgba(14,15,26,0.7)', 'rgba(14,15,26,0)']} style={StyleSheet.absoluteFill} pointerEvents="none" />
-        <View style={styles.storyTrack} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <View pointerEvents="box-none" style={[styles.storyTop, { paddingTop: insets.top + 8, paddingLeft: 14 + insets.left, paddingRight: 14 + insets.right }]}>
+        {/* A fixed height, so the dark band never shrinks and grows between caption lines. */}
+        <LinearGradient colors={['rgba(14,15,26,0.7)', 'rgba(14,15,26,0)']} style={[styles.storyShade, { height: insets.top + 190 }]} pointerEvents="none" />
+        <View style={styles.storyTrack} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
           <Animated.View style={[styles.storyFill, { width: progress.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }) }]} />
         </View>
         <View style={styles.storyBar} pointerEvents="box-none">
-          <T w="bold" size={16} color={colors.white} numberOfLines={1} style={{ flex: 1, opacity: started ? 0 : 1 }}>{t('Lango AI in one minute')}</T>
+          <View style={{ flex: 1 }} pointerEvents="none" accessibilityElementsHidden={started} importantForAccessibility={started ? 'no-hide-descendants' : 'auto'}>
+            <T w="bold" size={16} color={colors.white} numberOfLines={1} style={{ opacity: started ? 0 : 1 }} accessibilityRole="header">{t('Lango AI in one minute')}</T>
+          </View>
           <Pressable onPress={() => { tap(); setCaptions((on) => !on); }} hitSlop={6} style={[styles.storyBtn, captions && styles.storyBtnOn]} accessibilityRole="switch" accessibilityState={{ checked: captions }} accessibilityLabel={t('Captions')}>
             <Ionicons name="logo-closed-captioning" size={20} color={colors.white} />
           </Pressable>
@@ -291,15 +294,17 @@ function StoryTour({ uri, poster, onClose }: { uri: string; poster: string; onCl
             <Ionicons name="close" size={18} color={colors.white} />
           </Pressable>
         </View>
-        {captions && line ? (
-          <View style={styles.storyCaption} pointerEvents="none" accessibilityLiveRegion="polite">
-            <T size={14} color={colors.white} numberOfLines={3} style={{ textAlign: 'center', lineHeight: 20 }}>{line}</T>
+        {/* Kept on screen while captions are on (only its look hides between lines), so it never blinks and
+            screen readers keep following the same live region. */}
+        {captions ? (
+          <View style={[styles.storyCaption, { opacity: line ? 1 : 0 }]} pointerEvents="none" accessibilityLiveRegion="polite">
+            <T size={14} color={colors.white} numberOfLines={3} style={{ textAlign: 'center', lineHeight: 20 }}>{line || ' '}</T>
           </View>
         ) : null}
       </View>
 
       {!isPlaying ? (
-        <View pointerEvents="box-none" style={[styles.storyBottom, { paddingBottom: insets.bottom + 16 }]}>
+        <View pointerEvents="box-none" style={[styles.storyBottom, { paddingBottom: insets.bottom + 16, paddingLeft: 16 + insets.left, paddingRight: 16 + insets.right }]}>
           <LinearGradient colors={['rgba(14,15,26,0)', 'rgba(14,15,26,0.75)']} style={StyleSheet.absoluteFill} pointerEvents="none" />
           <Pressable onPress={onClose} style={styles.start} accessibilityRole="button">
             <T w="semibold" size={15} color={colors.white}>{t('Start using Lango')}</T>
@@ -339,7 +344,8 @@ const styles = StyleSheet.create({
   story: { flex: 1, backgroundColor: '#0E0F1A', alignItems: 'center', justifyContent: 'center' },
   storyVideo: { overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: '#1B1C2B' },
   storyMedia: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, width: '100%', height: '100%' },
-  storyTop: { position: 'absolute', top: 0, left: 0, right: 0, paddingHorizontal: 14, paddingBottom: 28 },
+  storyTop: { position: 'absolute', top: 0, left: 0, right: 0, paddingBottom: 28 },
+  storyShade: { position: 'absolute', top: 0, left: 0, right: 0 },
   storyTrack: { height: 3, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.3)', overflow: 'hidden' },
   storyFill: { height: 3, backgroundColor: colors.white },
   storyBar: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10 },
@@ -347,5 +353,5 @@ const styles = StyleSheet.create({
   storyBtnOn: { backgroundColor: 'rgba(236,45,94,0.9)' },
   storySkip: { flexDirection: 'row', gap: 4, paddingHorizontal: 14 },
   storyCaption: { marginTop: 10, alignSelf: 'center', maxWidth: 520, borderRadius: radius.md, paddingHorizontal: 12, paddingVertical: 8, backgroundColor: 'rgba(14,15,26,0.62)' },
-  storyBottom: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 16, paddingTop: 40 },
+  storyBottom: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingTop: 40 },
 });
