@@ -19,6 +19,7 @@ import { Loading } from '@/components/Loading';
 import { ConsentHost } from '@/components/ConsentHost';
 import { NotificationAgent } from '@/components/NotificationAgent';
 import { LiveCoachBar, LiveCoachHost } from '@/components/LiveCoachHost';
+import { DesktopBridge } from '@/components/DesktopBridge';
 import { GuideHost } from '@/components/GuideHost';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -102,6 +103,7 @@ export default function RootLayout() {
       <ConsentHost />
       <NotificationAgent />
       <LiveCoachHost />
+      <DesktopBridge />
       </LangRoot>
     </>
   );

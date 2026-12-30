@@ -1,0 +1,39 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self'">
+<title>Lango AI</title>
+<style>
+  html, body { margin: 0; height: 100%; }
+  body { box-sizing: border-box; padding: 12px 14px; background: #1C2033; color: #fff; font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; display: flex; flex-direction: column; justify-content: center; gap: 10px; overflow: hidden; -webkit-app-region: drag; user-select: none; cursor: default; }
+  .row { display: flex; align-items: flex-start; gap: 10px; min-width: 0; }
+  #dot { width: 12px; height: 12px; border-radius: 6px; flex: none; margin-top: 4px; background: rgba(255,255,255,.4); }
+  #dot.live { background: #EC2D5E; }
+  #dot.none { display: none; }
+  .text { flex: 1; min-width: 0; }
+  #title { font-size: 14px; font-weight: 700; line-height: 19px; }
+  #sub { font-size: 12px; line-height: 16px; opacity: .74; margin-top: 2px; }
+  .buttons { display: flex; gap: 8px; }
+  button { -webkit-app-region: no-drag; flex: 1; min-width: 0; border: 0; border-radius: 999px; min-height: 34px; padding: 4px 12px; font: 600 12.5px system-ui, -apple-system, 'Segoe UI', sans-serif; line-height: 15px; color: #fff; cursor: pointer; }
+  #primary { background: #EC2D5E; }
+  #secondary { background: rgba(255,255,255,.16); }
+  button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  button[hidden] { display: none; }
+</style>
+</head>
+<body>
+  <div class="row">
+    <div id="dot"></div>
+    <div class="text">
+      <div id="title" role="status"></div>
+      <div id="sub"></div>
+    </div>
+  </div>
+  <div class="buttons">
+    <button id="primary" type="button"></button>
+    <button id="secondary" type="button"></button>
+  </div>
+  <script src="widget.js"></script>
+</body>
+</html>
