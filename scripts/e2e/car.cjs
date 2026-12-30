@@ -288,6 +288,8 @@ async function talk(browser) {
       { reply: 'Nice, were playing, that was exactly right. Who won?', used: [0] },
       { reply: 'Good work today. Talk soon.', intent: 'end' },
     ] });
+  // The learning profile is read from the phone after the first paint, so the line about it comes a moment later.
+  await s.p.waitForFunction(() => /Lango will work on: |Lango knows no mistakes/.test(document.body.innerText), null, { timeout: 8000 }).catch(() => {});
   const first = await text(s.p);
   await s.p.getByText('Start the drive').click();
   const r = await ride(s, 150000, { 'The microphone is on. Answer when you are ready.': 'talk-390-2-your-turn', 'Thinking...': 'talk-390-3-thinking' });
@@ -301,7 +303,7 @@ async function talk(browser) {
   const prof = await profileNow(s.p);
   const d = drives[0]?.drive;
   console.log(`  ${r.sec} s, ${s.sent} answers written down, ${s.turns.length} coach turns, ${s.spoken.length} voice lines asked for`);
-  check('the start screen names the mistakes it will work on, from the learner\'s own recordings', /Lango will work on: /.test(first), first.slice(0, 400));
+  check('the start screen names the mistakes it will work on, from the learner\'s own recordings', /Lango will work on: /.test(first), first.slice(-500));
   check('it runs to its report with nothing pressed after Start', end.includes('Your drive') && end.includes('CORRECTED DURING THE DRIVE'), end.slice(0, 300));
   check('the first line is fixed, so opening the drive asked no AI: five answers, five coach turns', s.turns.length === 5 && s.sent === 5, { turns: s.turns.length, sent: s.sent });
   check('each turn carries the kind of drive, the learner\'s own focus points and how much to correct', s.turns.every((x) => x.drive === 'mistakes' && x.focus.length === 2 && x.focus.every((f) => f.wrong && f.right) && x.fix === 'after' && x.history[x.history.length - 1].role === 'me'), s.turns[0]);
