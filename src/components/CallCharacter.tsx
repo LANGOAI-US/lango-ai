@@ -42,7 +42,7 @@ function openness(ch: string): number {
   return 0.35;
 }
 
-export function CallCharacter({ look, gender, mood = 'idle', line, lineKey, size = 240, reduced = false }: {
+export function CallCharacter({ look, gender, mood = 'idle', line, lineKey, echo, size = 240, reduced = false }: {
   look: Look;
   /** From the voice chosen for the person: only decides a tie on a suit. */
   gender: 'female' | 'male';
@@ -51,6 +51,9 @@ export function CallCharacter({ look, gender, mood = 'idle', line, lineKey, size
   line?: string;
   /** The speech key of that line (from speakAndWait), so the mouth follows the right audio. */
   lineKey?: string;
+  /** The loudness of the learner's own mic, 0 to 1 (the mirror on a practice card): while the mood is "listening"
+   *  the mouth opens with it, like a mirror. Only this drawing reads it, so nothing is redrawn. */
+  echo?: Animated.Value;
   size?: number;
   reduced?: boolean;
 }) {
@@ -148,8 +151,10 @@ export function CallCharacter({ look, gender, mood = 'idle', line, lineKey, size
   const rotate = tilt.interpolate({ inputRange: [-1, 1], outputRange: ['-4deg', '5deg'] });
   const browY = brow.interpolate({ inputRange: [0, 1], outputRange: [0, -4 * k] });
   const eyeY = gaze.interpolate({ inputRange: [0, 1], outputRange: [0, -3 * k] });
-  const closed = mouth.interpolate({ inputRange: [0.08, 0.2], outputRange: [1, 0], extrapolate: 'clamp' });
-  const open = mouth.interpolate({ inputRange: [0.08, 0.2], outputRange: [0, 1], extrapolate: 'clamp' });
+  // Room noise stays a closed mouth; a voice opens it.
+  const lips = useMemo(() => (echo && mood === 'listening' ? echo.interpolate({ inputRange: [0, 0.3, 0.85], outputRange: [0.08, 0.08, 0.9], extrapolate: 'clamp' }) : mouth.interpolate({ inputRange: [0, 1], outputRange: [0, 1] })), [echo, mood, mouth]);
+  const closed = lips.interpolate({ inputRange: [0.08, 0.2], outputRange: [1, 0], extrapolate: 'clamp' });
+  const open = lips.interpolate({ inputRange: [0.08, 0.2], outputRange: [0, 1], extrapolate: 'clamp' });
   const at = (x: number, y: number, w: number, h: number) => ({ position: 'absolute' as const, left: (x - w / 2) * k, top: (y - h / 2) * k, width: w * k, height: h * k });
 
   return (
@@ -264,7 +269,7 @@ export function CallCharacter({ look, gender, mood = 'idle', line, lineKey, size
           </Svg>
         </Animated.View>
         <Animated.View style={[at(120, 152, 30, 22), { alignItems: 'center', justifyContent: 'center', opacity: open }]}>
-          <Animated.View style={[styles.mouth, { width: 26 * k, height: 20 * k, borderRadius: 11 * k, transform: [{ scaleY: mouth }] }]}>
+          <Animated.View style={[styles.mouth, { width: 26 * k, height: 20 * k, borderRadius: 11 * k, transform: [{ scaleY: lips }] }]}>
             <View style={[styles.tongue, { width: 14 * k, height: 7 * k, borderRadius: 4 * k }]} />
           </Animated.View>
         </Animated.View>

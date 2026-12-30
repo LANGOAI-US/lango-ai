@@ -14,6 +14,7 @@ import { LiveCoachCard } from '@/components/LiveCoachCard';
 import { MethodSlides } from '@/components/MethodSlides';
 import { scoreOf } from '@/lib/score';
 import { Avatar } from '@/components/Avatar';
+import { MirrorMessage, useMirrorDay } from '@/components/MirrorMessage';
 import { FadeIn } from '@/components/FadeIn';
 import { HomeWelcome } from '@/components/HomeWelcome';
 import { NextPractice } from '@/components/NextPractice';
@@ -42,6 +43,7 @@ function greeting() {
 export default function Home() {
   const router = useRouter();
   const { profile, sessions: all, mastery, learning, patchProfile } = useStore();
+  const mirrorDay = useMirrorDay();
   const { target } = usePracticeLanguage();
   const { t } = useT();
   const narrow = useWindowDimensions().width < 380;
@@ -220,6 +222,9 @@ export default function Home() {
         {guideFailed}
         {guideOffer}
         <TrialNote />
+
+        {/* What the learner is met with: their mirror and one sentence they really said, not a count of mistakes. */}
+        {mirrorDay.today ? <FadeIn delay={20} style={{ marginBottom: 14 }}><MirrorMessage day={mirrorDay} /></FadeIn> : null}
 
         {/* 1. The Live Coach is in the top of Home. Recording one conversation yourself is the second way. */}
         <FadeIn delay={30}>

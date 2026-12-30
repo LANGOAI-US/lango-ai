@@ -1,0 +1,48 @@
+// What the learner's mirror brings them today: one real sentence of theirs to say better, and the few mistakes
+// to work on this week. It is the friendly way in; the full count of every mistake stays in the report under it.
+// Everything is picked from the saved learning profile, nothing is invented, and the same day gives the same
+// sentence. Pure, so it is unit tested (the ranking rules of src/lib/skills.ts are handed in, as in src/lib/score.ts).
+import type { Skill, SkillExample, SkillStatus } from './types';
+import type { Target } from './target';
+
+const DAY = 86400000;
+/** How many mistakes are worked on at a time. */
+export const FOCUS = 3;
+
+export type MirrorDay = {
+  /** The few mistakes of this week, the one that matters most first. Only ones with a card to flip. */
+  focus: Skill[];
+  /** Today's sentence: which of the focus it is, and the learner's own words. Null when there is no card to make. */
+  today: { index: number; skill: Skill; example: SkillExample; daysAgo: number } | null;
+  /** Mistakes of the list that were said right at least once in the last seven days. */
+  rightThisWeek: number;
+  /** Mistakes that are mastered (by evidence over time, `statusOf`). */
+  mastered: number;
+};
+
+/** The number of the local day, so the sentence changes at the learner's midnight. */
+const dayNumber = (at: number) => { const d = new Date(at); return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / DAY); };
+const withFix = (s: Skill) => s.examples.find((e) => e.fix && e.quote);
+
+export type Rank = { priority: (s: Skill, now: number) => number; statusOf: (s: Skill) => SkillStatus };
+
+export function mirrorDay(skills: Skill[] | undefined, target: Target, now: number, { priority, statusOf }: Rank): MirrorDay {
+  const mine = (skills || []).filter((s) => s.target === target);
+  const open = mine.filter((s) => statusOf(s) !== 'mastered');
+  const focus = open
+    .filter((s) => s.category !== 'filler' && withFix(s))
+    .sort((a, b) => priority(b, now) - priority(a, now))
+    .slice(0, FOCUS);
+  const index = focus.length ? dayNumber(now) % focus.length : -1;
+  const skill = focus[index];
+  const example = skill ? withFix(skill) : undefined;
+  return {
+    focus,
+    today: skill && example ? { index, skill, example, daysAgo: daysAgo(example.at, now) } : null,
+    rightThisWeek: mine.filter((s) => !!s.lastRightAt && now - s.lastRightAt < 7 * DAY && now >= s.lastRightAt).length,
+    mastered: mine.length - open.length,
+  };
+}
+
+/** How many local days ago something was said: 0 today, 1 yesterday. */
+export const daysAgo = (at: number, now: number) => Math.max(0, dayNumber(now) - dayNumber(at));

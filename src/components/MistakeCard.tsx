@@ -11,6 +11,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { Button, Card, T, fmtDate, fmtTime, tap } from './ui';
 import { AudioButton } from './AudioButton';
 import { ListenButton } from './Voice';
+import { MirrorBuddy, useMirror } from './MirrorBuddy';
 import { SentenceHelp } from './SentenceHelp';
 import { StatusChip, heardText } from './SkillCard';
 import { FriendlyError, transcribe } from '@/lib/api';
@@ -23,12 +24,15 @@ import { useRouter } from 'expo-router';
 import { colors, motion, radius, shadow } from '@/lib/theme';
 import { grow } from '@/lib/recorderMeter';
 import { useReducedMotion } from '@/lib/useReducedMotion';
+import { useSpeaker } from '@/lib/voice';
 import { useTake } from '@/lib/useTake';
 import { checkFix, heardMarks, normWords, type HeardWord } from '@/lib/words';
 import { tr } from '@/lib/i18n';
 import type { Skill, SkillExample, SkillStatus } from '@/lib/types';
 
 const MAX_SEC = 20;
+/** The mirror's round frame, looking over the top of the card. */
+const BUDDY = 60;
 const DAY = 86400000;
 const stamp = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
 const STAGES: { status: SkillStatus; text: string }[] = [
@@ -66,7 +70,10 @@ export function Heard({ words, size = 15 }: { words: HeardWord[]; size?: number 
   );
 }
 
-export function MistakeCard({ skill, example, now, queueNext, onRight, micLocked, onMic }: {
+/** Where the learner is on a card, for a screen that talks along with it. */
+export type CardStage = 'said' | 'fix' | 'listening' | 'checking' | 'almost' | 'fixed';
+
+export function MistakeCard({ skill, example, now, queueNext, onRight, micLocked, onMic, inDeck, onStage }: {
   skill: Skill;
   example: SkillExample;
   now: number;
@@ -78,6 +85,10 @@ export function MistakeCard({ skill, example, now, queueNext, onRight, micLocked
   micLocked?: boolean;
   /** Tells the screen when this card's mic turns on and off. */
   onMic?: (on: boolean) => void;
+  /** The card is played on "Practice your mistakes", with no exercise under it: the last card offers the way to one. */
+  inDeck?: boolean;
+  /** Tells the screen where the learner is on the card. */
+  onStage?: (stage: CardStage) => void;
 }) {
   const router = useRouter();
   const { sessions, profile, patchProfile, recordSkill, keepWhy } = useStore();
@@ -91,6 +102,11 @@ export function MistakeCard({ skill, example, now, queueNext, onRight, micLocked
   const reduced = useReducedMotion();
   const [turn] = useState(() => new Animated.Value(1));
   const clipNow = useClip();
+  // The learner's mirror looks over the card: it says the right sentence (the AI voice they chose for it, labelled),
+  // listens while they talk, and is glad with them when it is fixed. It only shows what is happening on the card.
+  const mirror = useMirror();
+  const { playingKey } = useSpeaker();
+  const aiId = `mc-ai-${skill.id}`;
   // "Hear the difference": the try to play once the recording from the call has ended. `armed` turns true when
   // that recording really starts, so anything else that stops it (another button, the mic, a file that is gone)
   // calls the second half off instead of leaving it waiting for a later, unrelated play.
@@ -179,13 +195,20 @@ export function MistakeCard({ skill, example, now, queueNext, onRight, micLocked
   // While the mic is on nothing else may play: the mic would hear it, and an AI voice must never pass as the learner's.
   const hush = micOn ? styles.hush : null;
   useEffect(() => { onMic?.(micOn); }, [micOn, onMic]);
+  const where: CardStage = take.recording ? 'listening' : checking ? 'checking' : passed ? 'fixed' : side === 'said' ? 'said' : last ? 'almost' : 'fix';
+  useEffect(() => { onStage?.(where); }, [where, onStage]);
+  const saying = playingKey === aiId;
+  const buddyMood = saying ? 'speaking' : take.recording ? 'listening' : checking ? 'thinking' : side === 'said' && clipNow.playing === beforeId ? 'listening' : 'idle';
   useEffect(() => () => onMic?.(false), [onMic]);
 
   return (
-    <Animated.View style={{ transform: [{ scaleX: turn }] }}>
+    <Animated.View style={{ marginTop: BUDDY - 22, transform: [{ scaleX: turn }] }}>
       <View style={styles.deckFar} />
       <View style={styles.deckNear} />
       <Card style={styles.card}>
+        <View style={styles.buddy}>
+          <MirrorBuddy size={BUDDY} mood={buddyMood} line={saying ? example.fix : undefined} lineKey={aiId} echo={take.level} cheer={(side === 'fix' ? 1 : 0) + tries.length} ai ring={side === 'said' ? colors.grammarSoft : passed ? colors.good : colors.brandSoft} />
+        </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <View style={[styles.tag, { backgroundColor: side === 'said' ? colors.grammarSoft : passed ? colors.goodSoft : last ? colors.fillerSoft : colors.goodSoft }]}>
             {passed ? <Ionicons name="checkmark-circle" size={14} color={GOOD_TEXT} /> : null}
@@ -219,7 +242,7 @@ export function MistakeCard({ skill, example, now, queueNext, onRight, micLocked
           <>
             <View style={{ marginTop: 18 }}><Marked text={example.fix} range={range?.after ?? null} tone="good" /></View>
             <View style={[styles.aiRow, hush]} pointerEvents={micOn ? 'none' : 'auto'}>
-              <ListenButton id={`mc-ai-${skill.id}`} text={example.fix} target={skill.target} label={tr('Hear it said right')} />
+              <ListenButton id={aiId} text={example.fix} target={skill.target} label={tr('Hear it said right')} voice={mirror.voice} />
               <T size={12} color={colors.inkSoft} style={{ flexShrink: 1 }}>{tr('AI voice, not yours.')}</T>
             </View>
             <SentenceHelp
@@ -281,7 +304,7 @@ export function MistakeCard({ skill, example, now, queueNext, onRight, micLocked
                 <T size={13} color={colors.inkSoft} style={{ marginTop: 4, lineHeight: 19 }}>
                   {days === 1 ? tr('This card comes back tomorrow. It only counts as mastered after you use it right in new sentences on different days.') : days ? tr('This card comes back in {n} days. It only counts as mastered after you use it right in new sentences on different days.', { n: days }) : tr('It only counts as mastered after you use it right in new sentences on different days.')}
                 </T>
-                {queueNext ? <Button label={tr('Next mistake')} icon="arrow-forward" onPress={queueNext} style={{ marginTop: 14 }} /> : <T w="semibold" size={14} style={{ marginTop: 14 }}>{tr('Next: use it in a new sentence, below.')}</T>}
+                {queueNext ? <Button label={tr('Next mistake')} icon="arrow-forward" onPress={queueNext} style={{ marginTop: 14 }} /> : inDeck ? <Button label={tr('Use it in a new sentence')} icon="sparkles" disabled={micOn} onPress={() => { chain.current = null; stopClip(); router.push({ pathname: '/skill', params: { id: skill.id } }); }} style={{ marginTop: 14 }} /> : <T w="semibold" size={14} style={{ marginTop: 14 }}>{tr('Next: use it in a new sentence, below.')}</T>}
                 {/* The last card of a practice: the way to the page that plays today's before and after. */}
                 {queueNext ? null : <Button label={tr('Listen to how far you came today')} icon="headset" variant="secondary" disabled={micOn} onPress={() => { chain.current = null; stopClip(); router.push('/today'); }} style={{ marginTop: 12 }} />}
               </>
@@ -323,6 +346,7 @@ const styles = StyleSheet.create({
   // Two cards peeking out underneath: this is one card of a deck.
   deckFar: { position: 'absolute', left: 18, right: 18, top: 14, bottom: -8, borderRadius: radius.xl, backgroundColor: '#FBD3DE', transform: [{ rotate: '1.5deg' }] },
   deckNear: { position: 'absolute', left: 9, right: 9, top: 8, bottom: -4, borderRadius: radius.xl, backgroundColor: colors.brandSoft, transform: [{ rotate: '-1deg' }] },
+  buddy: { position: 'absolute', top: -(BUDDY - 22), left: '50%', marginLeft: -BUDDY / 2 },
   tag: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingVertical: 6, paddingHorizontal: 12, borderRadius: radius.pill },
   bad: { color: BAD_TEXT, backgroundColor: colors.grammarSoft, textDecorationLine: 'underline', textDecorationColor: colors.grammar },
   good: { color: GOOD_TEXT, backgroundColor: colors.goodSoft },

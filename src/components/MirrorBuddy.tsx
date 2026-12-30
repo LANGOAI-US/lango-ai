@@ -1,0 +1,108 @@
+// The learner's mirror as a small living face for a page: the same cartoon they made in "My mirror"
+// (src/components/MirrorBuilder.tsx), in a round frame. It breathes and blinks, tilts its head while the learner
+// talks, moves its mouth with an AI line being said (the caller says which one) or with the loudness of the
+// learner's own mic, and gives a short pop when something good happens.
+// It is only a drawing of what is already on screen: it calls nothing, records nothing and plays nothing itself.
+// The drawing (CallCharacter) loads as its own file, after the page, so it is never part of the first download.
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Animated, Pressable, StyleSheet, View } from 'react-native';
+import { useIsFocused } from 'expo-router';
+import { T } from './ui';
+import type { CallMood } from './CallCharacter';
+import { DEFAULT_LOOK, VOICES, mirrorOf, type VoiceKey } from '@/lib/scenarios';
+import { useStore } from '@/lib/store';
+import { useReducedMotion } from '@/lib/useReducedMotion';
+import { colors } from '@/lib/theme';
+
+type Face = typeof import('./CallCharacter');
+function useFace(): Face | null {
+  const [face, setFace] = useState<Face | null>(null);
+  useEffect(() => {
+    let on = true;
+    import('./CallCharacter').then((m) => { if (on) setFace(m); }, () => {});
+    return () => { on = false; };
+  }, []);
+  return face;
+}
+
+/** The learner's saved mirror: whether they made one, and the AI voice they chose for it. */
+export function useMirror(): { made: boolean; voice: VoiceKey | undefined } {
+  const raw = useStore().profile?.mirror;
+  return useMemo(() => {
+    const m = mirrorOf(raw);
+    return { made: !!m, voice: m?.voice };
+  }, [raw]);
+}
+
+export function MirrorBuddy({ size = 64, mood = 'idle', line, lineKey, echo, cheer = 0, ai, ring = colors.white, onPress, label }: {
+  size?: number;
+  mood?: CallMood;
+  /** The AI line being said right now and its speech key, for the mouth. */
+  line?: string;
+  lineKey?: string;
+  /** The loudness of the learner's own mic (0 to 1): while the mood is "listening" the mouth moves with it. */
+  echo?: Animated.Value;
+  /** Any change of this number gives a short pop. */
+  cheer?: number;
+  /** Shows the AI tag: for the places where it speaks with an AI voice. */
+  ai?: boolean;
+  ring?: string;
+  onPress?: () => void;
+  label?: string;
+}) {
+  const { profile } = useStore();
+  const face = useFace();
+  const focused = useIsFocused();
+  const reduced = useReducedMotion() || !focused;
+  const mirrorRaw = profile?.mirror;
+  const saved = useMemo(() => mirrorOf(mirrorRaw), [mirrorRaw]);
+  const gender = VOICES.find((v) => v.key === saved?.voice)?.gender || 'female';
+  const name = profile?.name || '';
+  const look = useMemo(() => (face ? face.fullLook({ ...DEFAULT_LOOK, ...(saved?.look || null), mood: 'friendly' }, name, gender) : null), [face, saved, name, gender]);
+
+  // It arrives with a small spring once its drawing has loaded, and pops again on every cheer.
+  const [pop] = useState(() => new Animated.Value(0));
+  const shown = useRef(false);
+  const lastCheer = useRef(cheer);
+  const reducedNow = useRef(reduced);
+  useEffect(() => { reducedNow.current = reduced; }, [reduced]);
+  useEffect(() => {
+    if (!look) return;
+    const first = !shown.current;
+    if (!first && lastCheer.current === cheer) return;
+    shown.current = true;
+    lastCheer.current = cheer;
+    if (reducedNow.current) { pop.setValue(1); return; }
+    pop.setValue(first ? 0.6 : 0.86);
+    const a = Animated.spring(pop, { toValue: 1, friction: 4, tension: 150, useNativeDriver: true });
+    a.start();
+    return () => a.stop();
+  }, [look, cheer, pop]);
+
+  // The drawing is 240 wide with the middle of the face at 116 from its top: the frame shows the head and shoulders.
+  const w = size * 1.22;
+  const frame = (
+    <Animated.View style={[styles.frame, { width: size, height: size, borderRadius: size / 2, borderColor: ring, opacity: look ? 1 : 0, transform: [{ scale: pop }] }]}>
+      <View style={[styles.in, { borderRadius: size / 2, backgroundColor: face && look ? face.ROOM[look.outfit][0] : colors.brandSoft }]}>
+        {face && look ? (
+          <View style={{ position: 'absolute', left: (size - 6 - w) / 2, top: (size - 6) * 0.54 - w * (116 / 240) }}>
+            <face.CallCharacter look={look} gender={gender} size={w} mood={mood} line={line} lineKey={lineKey} echo={echo} reduced={reduced} />
+          </View>
+        ) : null}
+      </View>
+      {ai ? <View style={styles.ai}><T w="bold" size={9} color={colors.white}>AI</T></View> : null}
+    </Animated.View>
+  );
+  if (!onPress) return <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">{frame}</View>;
+  return (
+    <Pressable onPress={onPress} hitSlop={6} accessibilityRole="button" accessibilityLabel={label} style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1 })}>
+      {frame}
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  frame: { borderWidth: 3, backgroundColor: colors.white },
+  in: { flex: 1, overflow: 'hidden' },
+  ai: { position: 'absolute', right: -4, bottom: -2, backgroundColor: colors.ink, borderRadius: 7, paddingHorizontal: 5, paddingVertical: 1, borderWidth: 1.5, borderColor: colors.white },
+});
