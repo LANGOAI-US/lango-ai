@@ -69,7 +69,7 @@ export default function Welcome() {
     router.replace('/demo');
   };
 
-  // One question at a time: name, language, native language. Santa asks about goals next, by voice.
+  // One question at a time: name, language, native language. In the holiday season Santa asks about goals next, by voice.
   const [step, setStep] = useState(0);
   const STEPS = 3;
   const next = () => { if (step < STEPS - 1) setStep(step + 1); else start(); };

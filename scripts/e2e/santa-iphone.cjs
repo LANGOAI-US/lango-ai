@@ -165,6 +165,9 @@ async function call(browser, rules) {
     }
     return r.fulfill({ status: 503, contentType: 'application/json', body: '{"error":"mock"}' });
   });
+  // Santa only appears from 1 December to 7 January (src/lib/season.ts). Move the page's calendar to
+  // 20 December so this test runs all year; the clock keeps running, so the silence timing is unchanged.
+  await p.clock.setSystemTime(new Date(new Date().getFullYear(), 11, 20, 12));
   await p.goto(`http://localhost:${server.address().port}/santa`);
   await p.getByRole('button', { name: 'Call Santa' }).click();
   // From here nothing is pressed. The call must reach his goodbye by itself.
