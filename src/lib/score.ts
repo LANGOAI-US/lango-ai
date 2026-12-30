@@ -31,19 +31,23 @@ export type Score = {
   progress: number;
 };
 
-export function scoreOf(l: Learning | undefined, statusOf: (s: Skill) => SkillStatus, target?: string): Score {
-  const skills = (l?.skills || []).filter((s) => !target || s.target === target);
-  const right = skills.reduce((a, s) => a + (s.rightPrompts?.length || 0), 0);
-  const mastered = skills.filter((s) => statusOf(s) === 'mastered').length;
-  const points = right * POINTS_RIGHT + mastered * POINTS_MASTERED;
+/** Where a number of points stands: the league, the next one and how far along. Used to draw the ring before and after a gain. */
+export function standingAt(points: number): Pick<Score, 'league' | 'next' | 'toNext' | 'progress'> {
   let i = 0;
   while (i + 1 < LEAGUES.length && points >= LEAGUES[i + 1].from) i++;
   const up = LEAGUES[i + 1];
   return {
-    points, right, mastered,
     league: LEAGUES[i].name,
     next: up ? up.name : null,
     toNext: up ? up.from - points : 0,
     progress: up ? (points - LEAGUES[i].from) / (up.from - LEAGUES[i].from) : 1,
   };
+}
+
+export function scoreOf(l: Learning | undefined, statusOf: (s: Skill) => SkillStatus, target?: string): Score {
+  const skills = (l?.skills || []).filter((s) => !target || s.target === target);
+  const right = skills.reduce((a, s) => a + (s.rightPrompts?.length || 0), 0);
+  const mastered = skills.filter((s) => statusOf(s) === 'mastered').length;
+  const points = right * POINTS_RIGHT + mastered * POINTS_MASTERED;
+  return { points, right, mastered, ...standingAt(points) };
 }

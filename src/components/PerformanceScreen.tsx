@@ -20,6 +20,7 @@ import { PerformanceDial, type DialKey } from './PerformanceDial';
 import { FeedbackCard } from './FeedbackCard';
 import { ImproveCard } from './ImproveCard';
 import { scoreOf } from '@/lib/score';
+import { LevelRing, ringPart } from './Medal';
 import { statusOf } from '@/lib/skills';
 import { useStore } from '@/lib/store';
 import { colors, radius, shadow } from '@/lib/theme';
@@ -132,7 +133,7 @@ export default function PerformanceScreen() {
       {example ? <ExampleDetail trends={example.trends} /> : null}
 
       <Pressable onPress={example ? undefined : () => { tap(); router.push('/mistakes'); }} accessibilityRole={example ? undefined : 'button'} style={[styles.card, styles.row]}>
-        <View style={[styles.dot, { backgroundColor: colors.goldSoft }]}><Ionicons name="trophy" size={20} color={colors.gold} /></View>
+        <LevelRing league={score.league} part={ringPart(score, score.points)} size={44} />
         <View style={{ flex: 1, minWidth: 0 }}>
           <T w="bold" size={15}>{t(score.league)} · {t('{n} points', { n: score.points })}</T>
           <T size={13} color={colors.inkSoft}>{t('Mistakes mastered: {n}', { n: score.mastered })}</T>

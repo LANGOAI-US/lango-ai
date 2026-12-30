@@ -44,8 +44,8 @@ function Body() {
   const cardMic = useCallback((on: boolean) => setMic((m) => (on ? 'card' : m === 'card' ? null : m)), []);
   const exerciseMic = useCallback((on: boolean) => setMic((m) => (on ? 'exercise' : m === 'exercise' ? null : m)), []);
   useEffect(() => () => { stopClip(); stopSpeaking(); }, []);
-  const points = useMemo(() => scoreOf(learning, statusOf, skill?.target).points, [learning, skill?.target]);
-  const { celebrate, shake, overlay } = useCelebration(points);
+  const score = useMemo(() => scoreOf(learning, statusOf, skill?.target), [learning, skill?.target]);
+  const { celebrate, shake, overlay } = useCelebration(score);
 
   const back = () => (router.canGoBack() ? router.back() : router.replace('/learn'));
   if (!skill) {

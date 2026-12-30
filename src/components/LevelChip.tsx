@@ -1,93 +1,124 @@
-// The learner's level, as a small medal at the top of Practice: a ring around it fills as points come in, and a
-// tap opens the levels (LevelSheet). When points were earned since the page was last seen, the medal gives one
-// small jump and says how many. Counted from saved practice only: nothing here loads, records or calls the network.
-import { useEffect, useState } from 'react';
-import { Animated, Platform, Pressable, StyleSheet, View } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
-import Ionicons from '@expo/vector-icons/Ionicons';
-import Svg, { Circle } from 'react-native-svg';
+// The learner's points, drawn the same way on every page that shows them: the medal of their level inside a ring
+// that fills as points come in, and the number beside it. A tap opens the levels (LevelSheet). When points were
+// earned since this pill was last in sight, it shows it once: the old number rolls away, the ring fills to its new
+// place, a light crosses the medal and a note says how many. Counted from saved practice only: nothing here loads,
+// records or calls the network.
+import { useEffect, useRef, useState } from 'react';
+import { Animated, Easing, Platform, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { usePathname } from 'expo-router';
 import { T, tap } from './ui';
-import { shownGain } from '@/lib/levelNews';
-import type { League, Score } from '@/lib/score';
+import { LevelRing, ringPart } from './Medal';
+import { LevelSheet } from './LevelSheet';
+import { newsEpoch } from '@/lib/levelNews';
+import { standingAt, type Score } from '@/lib/score';
 import { colors, radius, shadow, shadowLg } from '@/lib/theme';
 import { useReducedMotion } from '@/lib/useReducedMotion';
 import { useT } from '@/lib/useT';
 
+export { Medal, MEDAL } from './Medal';
+
 const NATIVE = Platform.OS !== 'web';
 
-/** The two colours of each medal, light to dark. */
-export const MEDAL: Record<League, [string, string]> = {
-  Bronze: ['#E0A070', '#B8743E'],
-  Silver: ['#C9CFDB', '#8E97AB'],
-  Gold: ['#FFD95A', '#E8A800'],
-  Platinum: ['#8FDDE2', '#3E9FA9'],
-  Diamond: ['#9FB0FF', '#5B6FE6'],
-};
-
-export function Medal({ league, size, locked }: { league: League; size: number; locked?: boolean }) {
+/** A line of words that changes by rolling: when `roll` changes, the words from before leave upwards and the new
+ *  ones come in from below. Any other change (a new language) is simply shown. */
+export function Ticker({ text, roll, size, color, w = 'bold' }: { text: string; roll: number; size: number; color: string; w?: 'semibold' | 'bold' | 'extrabold' }) {
+  const reduced = useReducedMotion();
+  const [a] = useState(() => new Animated.Value(1));
+  const [old, setOld] = useState<string | null>(null);
+  const last = useRef({ text, roll });
+  useEffect(() => {
+    const was = last.current;
+    last.current = { text, roll };
+    if (was.roll === roll || was.text === text || reduced) return;
+    setOld(was.text);
+    a.setValue(0);
+    const run = Animated.timing(a, { toValue: 1, duration: 520, easing: Easing.out(Easing.cubic), useNativeDriver: NATIVE });
+    run.start(() => setOld(null));
+    return () => { run.stop(); a.setValue(1); setOld(null); };
+  }, [text, roll, reduced, a]);
+  const h = Math.round(size * 1.1);
   return (
-    <LinearGradient colors={MEDAL[league]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: size, height: size, borderRadius: size / 2, alignItems: 'center', justifyContent: 'center' }}>
-      <Ionicons name={locked ? 'lock-closed' : 'star'} size={Math.round(size * (locked ? 0.4 : 0.5))} color={colors.white} />
-    </LinearGradient>
+    <View style={{ flexShrink: 1, minWidth: 0 }}>
+      {old != null ? (
+        <Animated.View pointerEvents="none" importantForAccessibility="no-hide-descendants" aria-hidden style={{ position: 'absolute', top: 0, start: 0, opacity: a.interpolate({ inputRange: [0, 0.6, 1], outputRange: [1, 0, 0] }), transform: [{ translateY: a.interpolate({ inputRange: [0, 1], outputRange: [0, -h] }) }] }}>
+          <T w={w} size={size} color={color} numberOfLines={1}>{old}</T>
+        </Animated.View>
+      ) : null}
+      <Animated.View style={{ opacity: a.interpolate({ inputRange: [0, 0.4, 1], outputRange: [0, 0.2, 1] }), transform: [{ translateY: a.interpolate({ inputRange: [0, 1], outputRange: [h, 0] }) }] }}>
+        <T w={w} size={size} color={color} numberOfLines={1}>{text}</T>
+      </Animated.View>
+    </View>
   );
 }
 
-const RING = 36;
-const STROKE = 3;
-const R = (RING - STROKE) / 2;
-const C = 2 * Math.PI * R;
+type Tone = 'card' | 'onColor' | 'soft';
+const TONE: Record<Tone, { bg: string; ink: string; track: string; ring?: string }> = {
+  card: { bg: colors.card, ink: colors.ink, track: colors.line },
+  // On the red top of a page.
+  onColor: { bg: 'rgba(255,255,255,0.2)', ink: colors.white, track: 'rgba(255,255,255,0.35)', ring: colors.white },
+  soft: { bg: colors.goldSoft, ink: colors.ink, track: '#F1E3B0' },
+};
 
-/** `gained` is what was added since Practice was last looked at (0 for nothing): it shows once, then fades.
- *  `burst` is a new number for each gain, so two equal gains in a row both show. */
-export function LevelChip({ score, gained, burst, onPress }: { score: Score; gained: number; burst: number; onPress: () => void }) {
+/**
+ * `target` is the language the points belong to. `full` writes the level and the word "points" beside the number.
+ * `hold` keeps a gain waiting (while the screen for a new level covers the page), so it is seen when it plays.
+ */
+export function PointsPill({ score, target, tone = 'card', full, hold, style }: { score: Score; target: string; tone?: Tone; full?: boolean; hold?: boolean; style?: StyleProp<ViewStyle> }) {
   const { t } = useT();
   const reduced = useReducedMotion();
-  const [jump] = useState(() => new Animated.Value(0));
+  // The pill stays mounted under the page a practice opens. What was earned there plays when this page is back in sight.
+  const path = usePathname();
+  const [home] = useState(path);
+  const inSight = path === home && !hold;
+  const [shown, setShown] = useState({ points: score.points, target, epoch: newsEpoch(), gained: 0, roll: 0 });
+  const [open, setOpen] = useState(false);
   const [note] = useState(() => new Animated.Value(0));
+  // Checked while drawing (React draws again at once with the new state): no effect, no extra frame.
+  const epoch = newsEpoch();
+  if (inSight && (shown.points !== score.points || shown.target !== target || shown.epoch !== epoch)) {
+    // Another language, data that came from a sync, or fewer points: only remember. Nothing was just earned here.
+    const earned = shown.target === target && shown.epoch === epoch && score.points > shown.points;
+    setShown({ points: score.points, target, epoch, gained: earned ? score.points - shown.points : 0, roll: shown.roll + (earned ? 1 : 0) });
+  }
   useEffect(() => {
-    if (!gained) { note.setValue(0); return; }
-    note.setValue(1);
-    const out = Animated.timing(note, { toValue: 0, duration: 400, delay: 2600, useNativeDriver: NATIVE });
-    // Once it has faded it is done: coming back to the page does not show the same gain again.
-    out.start(({ finished }) => { if (finished) shownGain(); });
-    if (reduced) return () => out.stop();
-    jump.setValue(0);
-    const hop = Animated.spring(jump, { toValue: 1, friction: 4, tension: 140, useNativeDriver: NATIVE });
-    hop.start();
-    return () => { out.stop(); hop.stop(); };
-  }, [gained, burst, jump, note, reduced]);
-  const part = score.next ? Math.max(score.points ? 0.04 : 0, score.progress) : 1;
+    if (!shown.roll) return;
+    tap('light');
+    note.setValue(0);
+    const run = Animated.sequence([
+      reduced ? Animated.timing(note, { toValue: 1, duration: 1, useNativeDriver: NATIVE }) : Animated.spring(note, { toValue: 1, friction: 6, tension: 130, useNativeDriver: NATIVE }),
+      Animated.timing(note, { toValue: 0, duration: 400, delay: 2800, useNativeDriver: NATIVE }),
+    ]);
+    // Once it has faded it is taken away: coming back to the page does not show the same gain again.
+    run.start(({ finished }) => { if (finished) setShown((s) => (s.gained ? { ...s, gained: 0 } : s)); });
+    return () => run.stop();
+  }, [shown.roll, note, reduced]);
+  // Drawn from the number in sight, so the ring and the number always agree.
+  const at = standingAt(shown.points);
+  const c = TONE[tone];
+  const words = full ? `${t(at.league)} · ${t('{n} points', { n: shown.points })}` : String(shown.points);
   return (
-    <View>
+    <View style={style}>
       <Pressable
-        onPress={() => { tap(); onPress(); }}
+        onPress={() => { tap(); setOpen(true); }}
         accessibilityRole="button"
-        accessibilityLabel={t('{league} level, {n} points. See your levels', { league: t(score.league), n: score.points })}
-        style={({ pressed }) => [styles.chip, { transform: [{ scale: pressed ? 0.96 : 1 }] }]}
+        accessibilityLabel={t('{league} level, {n} points. See your levels', { league: t(at.league), n: shown.points })}
+        style={({ pressed }) => [styles.chip, { backgroundColor: c.bg, transform: [{ scale: pressed ? 0.95 : 1 }] }, tone === 'card' ? shadow : null]}
       >
-        <View style={styles.ring}>
-          <Svg width={RING} height={RING} style={{ position: 'absolute', transform: [{ rotate: '-90deg' }] }}>
-            <Circle cx={RING / 2} cy={RING / 2} r={R} stroke={colors.line} strokeWidth={STROKE} fill="none" />
-            <Circle cx={RING / 2} cy={RING / 2} r={R} stroke={MEDAL[score.league][1]} strokeWidth={STROKE} fill="none" strokeDasharray={`${C} ${C}`} strokeDashoffset={C * (1 - part)} strokeLinecap="round" />
-          </Svg>
-          <Animated.View style={{ transform: [{ scale: jump.interpolate({ inputRange: [0, 0.5, 1], outputRange: [1, 1.35, 1] }) }] }}>
-            <Medal league={score.league} size={26} />
-          </Animated.View>
-        </View>
-        <T w="bold" size={16} numberOfLines={1}>{score.points}</T>
+        <LevelRing league={at.league} part={ringPart(at, shown.points)} track={c.track} color={c.ring} />
+        <Ticker text={words} roll={shown.roll} size={full ? 14 : 16} color={c.ink} />
       </Pressable>
-      {gained ? (
-        <Animated.View style={[styles.note, { opacity: note }]} pointerEvents="none" accessibilityLiveRegion="polite">
-          <T w="bold" size={13} color={colors.white} numberOfLines={1}>{t('+{n} points', { n: gained })}</T>
+      {shown.gained ? (
+        <Animated.View style={[styles.note, { opacity: note, transform: [{ translateY: note.interpolate({ inputRange: [0, 1], outputRange: [-8, 0] }) }, { scale: note.interpolate({ inputRange: [0, 1], outputRange: [0.85, 1] }) }] }]} pointerEvents="none" accessibilityLiveRegion="polite">
+          <T w="bold" size={13} color={colors.white} numberOfLines={1}>{t('+{n} points', { n: shown.gained })}</T>
         </Animated.View>
       ) : null}
+      {open ? <LevelSheet score={score} onClose={() => setOpen(false)} /> : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 44, paddingStart: 4, paddingEnd: 14, borderRadius: radius.pill, backgroundColor: colors.card, ...shadow },
-  ring: { width: RING, height: RING, alignItems: 'center', justifyContent: 'center' },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 44, paddingStart: 4, paddingEnd: 14, borderRadius: radius.pill },
   // Dark green: white words on it are easy to read.
   note: { position: 'absolute', top: 50, end: 0, zIndex: 2, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 14, backgroundColor: '#17823F', ...shadowLg },
 });

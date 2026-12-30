@@ -16,6 +16,7 @@ import { useStore } from '@/lib/store';
 import { usePracticeLanguage } from '@/lib/usePractice';
 import { priority, statusOf } from '@/lib/skills';
 import { scoreOf } from '@/lib/score';
+import { PointsPill } from './LevelChip';
 import { categoryName, skillTitle } from '@/lib/skillText';
 import { colors, radius, shadow } from '@/lib/theme';
 import { dirIcon } from '@/lib/i18n';
@@ -135,10 +136,7 @@ export default function MistakesHub() {
               <Ionicons name={dirIcon('chevron-back')} size={22} color={colors.white} />
             </Pressable>
             <T w="extrabold" size={27} color={colors.white} style={{ marginTop: 14, lineHeight: 35 }} accessibilityRole="header">{t('Practice your mistakes')}</T>
-            <View style={styles.points}>
-              <Ionicons name="trophy" size={15} color={colors.white} />
-              <T w="semibold" size={13} color={colors.white}>{t(score.league)} · {t('{n} points', { n: score.points })}</T>
-            </View>
+            <PointsPill score={score} target={target} tone="onColor" full style={styles.points} />
           </View>
         </View>
 
@@ -233,7 +231,7 @@ const styles = StyleSheet.create({
   inner: { width: '100%', maxWidth: 720, alignSelf: 'center' },
   head: { paddingHorizontal: 20, paddingBottom: 22, borderBottomLeftRadius: 28, borderBottomRightRadius: 28 },
   back: { width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.18)', alignItems: 'center', justifyContent: 'center' },
-  points: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', marginTop: 12, backgroundColor: 'rgba(255,255,255,0.2)', borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 6 },
+  points: { alignSelf: 'flex-start', marginTop: 12 },
   card: { backgroundColor: colors.card, borderRadius: radius.lg, padding: 14, ...shadow },
   hero: { padding: 16, borderWidth: 2, borderColor: colors.brandSoft },
   tag: { backgroundColor: colors.grammarSoft, borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 4 },
