@@ -27,6 +27,9 @@ export type ReportStats = {
   typed?: boolean;
   /** The call was longer than what the AI reads: its scores and summary are about the last part. */
   partial?: boolean;
+  /** Filler words in what the learner said, counted on the device (a spoken call only). */
+  fillers?: { word: string; count: number }[];
+  fillerTotal?: number;
 };
 
 export function Points({ title, items, color, icon }: { title: string; items: string[]; color: string; icon: keyof typeof Ionicons.glyphMap }) {
@@ -63,7 +66,7 @@ function Head({ icon, color, title }: { icon: keyof typeof Ionicons.glyphMap; co
   );
 }
 
-export function RehearsalReport({ wrap, fixes, stats, target, voiceReady, savedId, onFullReport, onDrill, onAgain, againLabel }: {
+export function RehearsalReport({ wrap, fixes, stats, target, voiceReady, savedId, onFullReport, onDrill, onAgain, againLabel, onPause }: {
   wrap: Wrap;
   fixes: Fix[];
   stats: ReportStats;
@@ -74,6 +77,8 @@ export function RehearsalReport({ wrap, fixes, stats, target, voiceReady, savedI
   onDrill: () => void;
   onAgain: () => void;
   againLabel: string;
+  /** Opens the pause challenge, offered when filler words were heard. */
+  onPause?: () => void;
 }) {
   const { t } = useT();
   const shown = fixes.slice(0, 6);
@@ -97,7 +102,28 @@ export function RehearsalReport({ wrap, fixes, stats, target, voiceReady, savedI
         <Tile icon="text" value={String(stats.words)} label={t(stats.typed ? 'Words you wrote' : 'Words you said')} />
         <Tile icon="swap-vertical" value={String(stats.turns)} label={t('Your answers')} />
         <Tile icon="construct" value={String(fixes.length)} label={t('Mistakes corrected')} />
+        {stats.fillerTotal != null ? <Tile icon="chatbubble-ellipses" value={String(stats.fillerTotal)} label={t('Filler words')} /> : null}
       </View>
+
+      {/* Filler words heard in this call, counted on the device; the pause challenge to practise them. */}
+      {stats.fillerTotal != null ? (
+        <Card style={{ marginTop: 10 }}>
+          <Head icon="chatbubble-ellipses" color={colors.filler} title={t('Filler words')} />
+          {stats.fillerTotal === 0 ? (
+            <T size={14} color={colors.inkSoft} style={{ marginTop: 6 }}>{t('None this time. Clean speaking!')}</T>
+          ) : (
+            <>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
+                {(stats.fillers || []).map((f) => (
+                  <View key={f.word} style={styles.filler}><T w="semibold" size={13} content>{f.word} ×{f.count}</T></View>
+                ))}
+              </View>
+              <T size={13} color={colors.inkSoft} style={{ marginTop: 8 }}>{t('{n} in every 100 words. A short pause sounds calmer than a filler word.', { n: stats.words ? Math.round((stats.fillerTotal / stats.words) * 1000) / 10 : 0 })}</T>
+              {onPause ? <Button label={t('Pause challenge')} icon="pause-circle" variant="secondary" onPress={onPause} style={{ marginTop: 12 }} /> : null}
+            </>
+          )}
+        </Card>
+      ) : null}
 
       {wrap.scores ? (
         <Card style={{ marginTop: 10 }}>
@@ -167,6 +193,7 @@ export function RehearsalReport({ wrap, fixes, stats, target, voiceReady, savedI
 }
 
 const styles = StyleSheet.create({
+  filler: { backgroundColor: colors.fillerSoft, borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 3 },
   hero: { borderRadius: radius.lg, padding: 16 },
   tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },
   tile: { flexGrow: 1, flexBasis: '30%', minWidth: 92, backgroundColor: colors.white, borderRadius: radius.md, paddingVertical: 12, paddingHorizontal: 12, borderWidth: 1, borderColor: colors.line },

@@ -18,7 +18,7 @@ import { Button, T, fmtTime, tap } from '@/components/ui';
 import type { CallMood } from '@/components/CallCharacter';
 import { RehearsalReport, type Fix } from '@/components/RehearsalReport';
 import { FriendlyError, agentChat, agentScene, agentWrap, hasApi, transcribe, type Level, type Wrap } from '@/lib/api';
-import { countWords } from '@/lib/analysis';
+import { countFillers, countWords } from '@/lib/analysis';
 import { callRecorder, closeCallMic, isApplePhoneWeb, openCallMic } from '@/lib/callAudio';
 import { takeCall } from '@/lib/callStart';
 import { openCallMeter, restCallMeter, wakeCallMeter } from '@/lib/callMeter';
@@ -539,9 +539,12 @@ export default function CallScreen() {
   const fixes: Fix[] = useMemo(() => messages.flatMap((m) => (m.role === 'me' && m.turn?.correction ? [m.turn.correction] : [])), [messages]);
   const stats = useMemo(() => {
     const mine = messages.filter((m) => m.role === 'me');
-    return { callSec: length, spokeSec: Math.round(spoken.current), words: mine.reduce((n, m) => n + countWords(m.text), 0), turns: mine.length, partial: messages.length > SENT };
+    // Filler words in what the learner said, counted on the device with the rules of every recording (a call is
+    // spoken; nothing here is sent anywhere). Only once the call has ended: it is for the report.
+    const fillers = length != null ? countFillers(mine.map((m) => m.text).join(' '), target) : null;
+    return { callSec: length, spokeSec: Math.round(spoken.current), words: mine.reduce((n, m) => n + countWords(m.text), 0), turns: mine.length, partial: messages.length > SENT, ...(fillers ? { fillers: fillers.fillers.slice().sort((a, b) => b.count - a.count), fillerTotal: fillers.total } : null) };
     // `length` is set when the call ends, after the last answer was counted.
-  }, [messages, length]);
+  }, [messages, length, target]);
 
   const mood: CallMood = busy === 'speaking' ? 'speaking' : listening ? 'listening' : busy === 'thinking' || busy === 'hearing' || busy === 'connecting' ? 'thinking' : 'idle';
   // The picture takes what the header, the words under it and the buttons leave free.
@@ -584,6 +587,7 @@ export default function CallScreen() {
             onDrill={() => router.push({ pathname: '/drill', params: { session: savedId as string } })}
             onAgain={() => start(true)}
             againLabel={t('Call again')}
+            onPause={() => router.push('/pause')}
           />
         </ScrollView>
       </View>

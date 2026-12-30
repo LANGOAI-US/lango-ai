@@ -260,6 +260,8 @@ export type SkillAttempt = {
   audio?: string | null;
   /** For a card said out loud: the sentence that was on the card, as it was said and as it should be. */
   card?: { quote: string; fix: string };
+  /** For a pause challenge (src/lib/pause.ts): this word's count, all fillers heard, the words and seconds. */
+  pause?: { fillers: number; total: number; words: number; sec: number };
   /** For recordings: the session it was said in, and where. */
   sessionId?: string;
   span?: Span | null;
