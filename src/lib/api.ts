@@ -269,7 +269,7 @@ export async function speakRemote(text: string, language: Target = 'en', coach?:
 export type Level = 'A1' | 'A2' | 'B1' | 'B2' | 'C1' | 'C2';
 export type ChatLine = { role: 'me' | 'coach'; text: string };
 /** `scene`: a meeting being rehearsed (a key of src/lib/meetings.ts). The coach then plays its part. */
-type AgentBase = { target: Target; lang: string; variety?: string; coach: string; name?: string; scene?: string; /** The learner typed (a text rehearsal): nothing is said about pronunciation. */ typed?: boolean; /** With scene "custom": the conversation the learner described. */ custom?: Brief };
+type AgentBase = { target: Target; lang: string; variety?: string; coach: string; name?: string; scene?: string; /** The learner typed (a text rehearsal): nothing is said about pronunciation. */ typed?: boolean; /** With scene "custom": the conversation the learner described. */ custom?: Brief; /** The custom call is the learner's mirror: a friendly partner, not an opponent. */ mirror?: boolean };
 type LevelFixes = { correction?: CoachTurn['correction']; pronunciation?: CoachTurn['pronunciation'] };
 export type LevelResult =
   | ({ done: false; question: string } & LevelFixes)
@@ -295,6 +295,13 @@ export function agentLevel(base: AgentBase, turns: { q: string; a: string }[]) {
 }
 export function agentChat(base: AgentBase, level: Level, history: ChatLine[]) {
   return post<CoachTurn>('/api/agent', { mode: 'chat', ...base, level, history }, 58000, { retry: true });
+}
+/**
+ * The parts of the learner's mirror cartoon from one photo they chose (a small JPEG data URL). The server keeps
+ * nothing; only the parts come back. `face` false: no clear face in the photo.
+ */
+export function mirrorLook(image: string) {
+  return post<{ look: import('./look').LookHint | null; face: boolean }>('/api/agent', { mode: 'mirror-look', image }, 45000);
 }
 /** The first line of a rehearsed meeting, said by the coach in its role. Sends no words of the learner. */
 export function agentScene(base: AgentBase & { scene: string }, level: Level) {

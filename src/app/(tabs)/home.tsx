@@ -18,6 +18,7 @@ import { Avatar } from '@/components/Avatar';
 import { FadeIn } from '@/components/FadeIn';
 import { HomeWelcome } from '@/components/HomeWelcome';
 import { NextPractice } from '@/components/NextPractice';
+import { TrialNote } from '@/components/TrialNote';
 import { VoicePrompt, useVoiceOffer, useVoiceOfferPending } from '@/components/VoicePrompt';
 import { WeekRings } from '@/components/WeekRings';
 import { ownSessions, useStore } from '@/lib/store';
@@ -184,6 +185,7 @@ export default function Home() {
           {guideFailed}
           {guideOffer}
           <MeetingCard />
+          <TrialNote />
           {/* The Live Coach is in the top of Home. Recording one conversation yourself is the second way. */}
           <FadeIn delay={120}>
             <RecordCta second title={t('Or record yourself')} sub={t('30 seconds is enough.')} onPress={() => router.push('/practice')} />
@@ -220,6 +222,7 @@ export default function Home() {
         {guideFailed}
         {guideOffer}
         <MeetingCard />
+        <TrialNote />
 
         {/* 1. The Live Coach is in the top of Home. Recording one conversation yourself is the second way. */}
         <FadeIn delay={30}>

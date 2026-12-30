@@ -5,12 +5,14 @@
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { useRouter } from 'expo-router';
 import { SwitchMark } from './LiveCoachCard';
 import { T, tap } from './ui';
 import { getLive, useLiveCoach } from '@/lib/liveCoach';
 import { openFloat, useFloat, type FloatWords } from '@/lib/liveFloat';
 import { setMeeting, useMeeting } from '@/lib/liveMeeting';
 import { isRTL } from '@/lib/i18n';
+import { mayUse } from '@/lib/planState';
 import { copyNotice, liveNotice } from '@/lib/liveNotice';
 import { useLiveSwitch } from '@/lib/useLiveSwitch';
 import { colors, radius } from '@/lib/theme';
@@ -33,6 +35,7 @@ export default function MeetingCardInner() {
   const { target } = usePracticeLanguage();
   const live = useLiveCoach();
   const turn = useLiveSwitch();
+  const router = useRouter();
   const floating = useFloat();
   const on = useMeeting() && live.on;
   const words = useMemo<FloatWords>(() => ({
@@ -57,6 +60,8 @@ export default function MeetingCardInner() {
   /** The tap that turns it on. The small window opens with it when the browser still counts the tap (no question was asked in between); if not, the card offers it. */
   const start = async () => {
     tap('medium');
+    // Lango Pro, after the free week (always allowed while the paywall is off): the tap opens the Pro page and nothing is turned on.
+    if (!mayUse('meeting')) { router.push({ pathname: '/pro', params: { from: 'meeting' } }); return; }
     setRefused(false);
     setTold('');
     // Already listening as the everyday Live Coach: it goes on listening, now for the meeting.

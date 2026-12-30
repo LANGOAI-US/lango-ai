@@ -20,6 +20,8 @@ import { buildSession } from '@/lib/pipeline';
 import { grow } from '@/lib/recorderMeter';
 import { canReadFiles, pickSlides } from '@/lib/slidesText';
 import { useStore } from '@/lib/store';
+import { mayUse, usePlan } from '@/lib/planState';
+import { recordingMaxSec } from '@/lib/plan';
 import { usePracticeLanguage } from '@/lib/usePractice';
 import { useTake, type Take } from '@/lib/useTake';
 import { colors, radius, shadow } from '@/lib/theme';
@@ -47,7 +49,8 @@ export default function PresentScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const reduced = useReducedMotion();
-  const { profile, patchProfile, addSession } = useStore();
+  const { profile, patchProfile, addSession, sessions } = useStore();
+  const { level } = usePlan();
   const { target, variety } = usePracticeLanguage();
   const [step, setStep] = useState<Step>('choose');
   const [have, setHave] = useState(false);
@@ -58,7 +61,8 @@ export default function PresentScreen() {
   const [minutes, setMinutes] = useState(2);
   const [error, setError] = useState('');
   const [result, setResult] = useState<Result | null>(null);
-  const take = useTake(minutes * 60, () => ensureAiConsent(profile, patchProfile), true);
+  // A presentation is one of the day's recordings, with the free plan's length (src/lib/plan.ts).
+  const take = useTake(recordingMaxSec(level, minutes * 60), () => ensureAiConsent(profile, patchProfile), true);
   // A take that could not be written down is kept, and the words of the last one, so nothing has to be said twice.
   const [failedTake, setFailedTake] = useState<Take | null>(null);
   const [said, setSaid] = useState<{ text: string; seconds: number } | null>(null);
@@ -145,6 +149,7 @@ export default function PresentScreen() {
   }
 
   async function startTake() {
+    if (!mayUse('record', sessions)) { router.push({ pathname: '/pro', params: { from: 'record' } }); return; }
     setError('');
     if (!(await take.start())) return;
     setFailedTake(null);

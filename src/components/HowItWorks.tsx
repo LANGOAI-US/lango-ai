@@ -39,7 +39,7 @@ export const INTRO_PAGES: Page[] = [
     key: 'coach',
     label: 'Live Coach',
     title: 'Your everyday conversations are where improvement begins.',
-    body: 'Turn on your Live Coach once. It listens to your meetings, your calls and your everyday conversations, and Lango turns them into your weekly report.',
+    body: 'Turn on your Live Coach once. It listens to your meetings, your video calls and your everyday conversations, and Lango turns them into your weekly report.',
     message: 'No need to press Record for every conversation. You turn it on, and off, when you choose.',
     icon: 'mic',
     bg: ['#FFF1F5', '#FCE4EC'],

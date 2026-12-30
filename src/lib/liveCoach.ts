@@ -4,8 +4,8 @@
 // lives in LiveCoachAgent.
 import { useEffect, useSyncExternalStore } from 'react';
 
-/** mic: the microphone could not be opened. lost: something that was heard could not be sent or coached. load: its code could not be fetched. */
-export type LiveNote = '' | 'mic' | 'lost' | 'load';
+/** mic: the microphone could not be opened. lost: something that was heard could not be sent or coached. load: its code could not be fetched. limit: today's free minutes are used up (src/lib/plan.ts). */
+export type LiveNote = '' | 'mic' | 'lost' | 'load' | 'limit';
 /** used: it was turned on at least once since the app opened (the engine is loaded from then on). */
 /** busy: another part of the app is using the microphone right now (a practice take, a talk, Santa). */
 export type LiveState = { on: boolean; listening: boolean; saved: number; note: LiveNote; used: boolean; busy: boolean };
@@ -46,3 +46,6 @@ export function useMicHold(active: boolean) {
     return () => { holds -= 1; if (holds <= 0) { holds = 0; setLive({ busy: false }); } };
   }, [active]);
 }
+
+/** Said when today's free minutes are used up: above every page (LiveCoachBar) and on the Lango Pro page. */
+export const LIVE_LIMIT = 'You have used your {l} free minutes of Live Coach for today. It is back tomorrow, or with no daily limit with Pro.';
