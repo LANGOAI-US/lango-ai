@@ -102,7 +102,7 @@ export function MirrorBuilder({ first, onTalk, onLater }: { first: boolean; onTa
 
   // The stage keeps about a third of a tall screen and shrinks on short ones (an iPhone SE in Safari with its
   // toolbars is about 460 px), so at least one row of choices always stays in view.
-  const stageH = Math.round(Math.max(140, Math.min(330, height * 0.36, (height - 340) * 0.62)));
+  const stageH = Math.round(Math.max(height < 520 ? 124 : 140, Math.min(330, height * 0.36, (height - 340) * 0.62)));
   const tall = height >= 720;
   const size = Math.round((stageH - 24) * (240 / 280));
   const set = (patch: LookHint) => { tap(); setLook((l) => ({ ...l, ...patch })); };
@@ -262,8 +262,8 @@ export function MirrorBuilder({ first, onTalk, onLater }: { first: boolean; onTa
         })}
       </ScrollView>
       <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.options} showsVerticalScrollIndicator={false}>
-        {canPickPhoto && !fromPhoto && !tall && !note ? <View style={{ marginBottom: 10 }}>{privacyLine}</View> : null}
         {options()}
+        {canPickPhoto && !fromPhoto && !tall && !note ? <View style={{ marginTop: 14 }}>{privacyLine}</View> : null}
       </ScrollView>
 
       <View style={[styles.bottom, { paddingBottom: insets.bottom + 12 }]}>
@@ -286,7 +286,7 @@ const styles = StyleSheet.create({
   tabsIn: { gap: 8, paddingHorizontal: 16 },
   tab: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 44, paddingHorizontal: 14, borderRadius: 22, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line },
   tabOn: { backgroundColor: colors.brand, borderColor: colors.brand },
-  options: { padding: 16, paddingBottom: 24 },
+  options: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 24 },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 14, justifyContent: 'center' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, justifyContent: 'center' },
   thumb: { width: 88, alignItems: 'center', padding: 6, borderRadius: radius.lg, backgroundColor: colors.card, borderWidth: 2, borderColor: 'transparent', ...shadow },
