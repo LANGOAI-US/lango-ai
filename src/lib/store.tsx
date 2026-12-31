@@ -47,6 +47,12 @@ type Store = Omit<Data, 'lang' | 'mastery' | 'learning'> & {
   /** Changes some profile fields on top of the latest saved profile, so two changes close together never undo each other. */
   patchProfile: (patch: Partial<Profile> | ((p: Profile) => Partial<Profile>)) => void;
   addSession: (s: Session) => Promise<void>;
+  /**
+   * Keeps a drive that is still under way, in case the page never comes back. It is not read into the learning
+   * profile yet, so nothing is counted twice when the finished drive is added: `addSession` does that once, or
+   * the next start of the app does (a session not yet read is read then).
+   */
+  draftSession: (s: Session) => Promise<void>;
   /** Changes some fields of a saved session, on top of the latest saved state. */
   updateSession: (id: string, patch: Partial<Session>) => Promise<void>;
   removeSession: (id: string) => Promise<void>;
@@ -209,6 +215,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         return { ...d, profile: n.profile, sessions: n.sessions, mastery: n.mastery, learning };
       }); },
       addSession: async (s) => update((d) => ({ ...d, sessions: [s, ...d.sessions.filter((x) => x.id !== s.id)].slice(0, 300), learning: ingest(d.learning || EMPTY, s) })),
+      draftSession: async (s) => update((d) => ({ ...d, sessions: [s, ...d.sessions.filter((x) => x.id !== s.id)].slice(0, 300) })),
       updateSession: async (id, patch) => update((d) => {
         const sessions = d.sessions.map((s) => (s.id === id ? { ...s, ...patch } : s));
         // A new analysis (the full AI coaching after the on-device check) is read into the profile too.

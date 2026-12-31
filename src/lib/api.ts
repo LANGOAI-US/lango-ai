@@ -91,7 +91,7 @@ async function attempt<T>(path: string, body: string, ms: number, rid: string): 
  * POSTs JSON to the API. A request that got no answer at all (a dropped mobile connection, a page
  * the phone put to sleep) is tried once more when `retry` is set; only safe, repeatable requests set it.
  */
-async function post<T>(path: string, payload: unknown, ms: number, opts: PostOpts = {}): Promise<T> {
+export async function post<T>(path: string, payload: unknown, ms: number, opts: PostOpts = {}): Promise<T> {
   const rid = opts.rid || newRequestId();
   if (!hasApi) throw new FriendlyError('The AI coach is not connected in this build.', 'no_api', refLine(rid, path, { kind: 'http' }));
   const body = JSON.stringify(payload);
@@ -269,7 +269,7 @@ export async function speakRemote(text: string, language: Target = 'en', coach?:
 export type Level = 'A1' | 'A2' | 'B1' | 'B2' | 'C1' | 'C2';
 export type ChatLine = { role: 'me' | 'coach'; text: string };
 /** `scene`: a meeting being rehearsed (a key of src/lib/meetings.ts). The coach then plays its part. */
-type AgentBase = { target: Target; lang: string; variety?: string; coach: string; name?: string; scene?: string; /** The learner typed (a text rehearsal): nothing is said about pronunciation. */ typed?: boolean; /** With scene "custom": the conversation the learner described. */ custom?: Brief; /** The custom call is the learner's mirror: a friendly partner, not an opponent. */ mirror?: boolean };
+export type AgentBase = { target: Target; lang: string; variety?: string; coach: string; name?: string; scene?: string; /** The learner typed (a text rehearsal): nothing is said about pronunciation. */ typed?: boolean; /** With scene "custom": the conversation the learner described. */ custom?: Brief; /** The custom call is the learner's mirror: a friendly partner, not an opponent. */ mirror?: boolean };
 type LevelFixes = { correction?: CoachTurn['correction']; pronunciation?: CoachTurn['pronunciation'] };
 export type LevelResult =
   | ({ done: false; question: string } & LevelFixes)

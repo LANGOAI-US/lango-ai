@@ -238,7 +238,7 @@ export default function SessionScreen() {
         ) : null}
         <DrillChoice s={s} />
 
-        <Button label={t(s.source === 'talk' ? 'Talk again' : 'Practice again')} icon={s.source === 'talk' ? 'chatbubbles' : 'mic'} onPress={() => router.replace(s.source === 'talk' ? '/talk' : '/practice')} style={{ marginTop: 24 }} />
+        <Button label={t(s.drive ? 'Another drive' : s.source === 'talk' ? 'Talk again' : 'Practice again')} icon={s.drive ? 'car-sport' : s.source === 'talk' ? 'chatbubbles' : 'mic'} onPress={() => router.replace(s.drive ? '/car' : s.source === 'talk' ? '/talk' : '/practice')} style={{ marginTop: 24 }} />
         <Button label={t('Share my score')} icon="share-social" variant="secondary" onPress={share} style={{ marginTop: 10 }} />
         <ReportLink s={s} />
         <SessionDelete s={s} />

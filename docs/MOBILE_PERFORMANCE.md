@@ -675,6 +675,23 @@ of 30 without sideways scrolling. Not tested: a real phone, Safari, the real Str
 stop from start to end, the Live Coach's 15 minutes with a real microphone over real time (the test sets the
 count), and `santa-iphone.cjs` / `call-iphone.cjs` on this last change (their code was not touched).
 
+## Drive Mode: car mode with a talking coach (30 December 2026, not yet live)
+
+Measured on the branch `feature/drive-mode` joined with master, on this container (3 runs, this branch only;
+master was not measured next to it): start bundle 674,945 bytes gzip (budget 680,000; **about 5,000 left**; the
+car screen itself is a lazy chunk of 22,790 bytes that loads only when `/car` opens), start plus largest chunk
+751,833, cold load 3,322 ms, script while idle 15 ms in 6 s (budget 20), tab switch 223 ms, Practice open
+178 ms with 0 server calls and 0 recordings loaded, Learning records 264 ms, 10 s of recording 558 ms of script
+(budget 650), stop to results 1,176 ms, heap 14.9 MB after, 0 page errors.
+`scripts/e2e/car.cjs`: all checks passed (the cards as before, and the conversations: corrected and said again,
+"speak slower", the spoken menu, the summary that cannot be had, the coach that cannot be reached, silence,
+leaving the app while the coach thinks, End while it thinks, cards asked for in a conversation).
+`scripts/e2e/layout.cjs` 435 of 435, `scripts/e2e/learning.cjs` 127 of 127, `npm test` 249 of 249.
+A conversation drive costs one coach call for each answer and one summary at the end; it opens with fixed text.
+During a drive the screen is redrawn once a second for the clock, besides the recorder's own updates.
+Not tested: the real AI coach (every coach answer in these runs is mocked, so how well the real model follows
+the driving prompt is not shown), a real phone, a real car, Safari on an iPhone, real voices and transcription,
+the native apps, the 20-minute limit from start to end, and script time while recording inside a drive.
 After the merge with master (the paywall, switched off) and the Pro lock on the meeting switch (`mayUse('meeting')`,
 always true while the paywall is off), measured once more with nothing else running, master built next
 to it on the same machine and in the same minutes (headless Chromium, AI mocked, 3 runs each). This machine

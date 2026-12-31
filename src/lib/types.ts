@@ -71,6 +71,8 @@ export type Session = {
   explainedIn?: string;
   /** Voice recognition was on for this recording: whether the learner's voice was found, and what was left out. */
   voiceId?: VoiceNote;
+  /** A drive (car mode with the talking coach): what kind it was and what happened in it. Optional: only drives have it. */
+  drive?: import('./driveCoach').DriveNote;
 };
 
 /**
@@ -184,6 +186,8 @@ export type Profile = {
   slowVoice?: boolean;
   /** Live coach the learner picked in the Talk tab, and the level it found for each language. */
   coach?: string;
+  /** What they chose for Drive Mode (the kind of drive, how much is corrected, a slower voice). */
+  drive?: import('./driveCoach').DriveSettings;
   levels?: Partial<Record<Target, 'A1' | 'A2' | 'B1' | 'B2' | 'C1' | 'C2'>>;
   /** Language they practice speaking, and for Arabic, which kind. */
   target?: Target;

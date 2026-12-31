@@ -18,6 +18,7 @@ is not done, however good it looks on a laptop.
    - `npx expo export --clear --platform web --output-dir <dir>`
    - `node scripts/e2e/learning.cjs <dir>` (mocked AI, behaviour of the learning system)
    - `node scripts/e2e/layout.cjs <dir>` (320, 360 and 390 px wide, five languages)
+   - `node scripts/e2e/car.cjs <dir>` (mocked AI and voices, whole drives in car mode: the cards and the conversations)
    - `node scripts/perf/measure.cjs <dir>` and compare with the budgets in `docs/MOBILE_PERFORMANCE.md`
 6. Only then report the work as complete, with the numbers that were really measured and a plain list of
    what was not tested.
@@ -59,6 +60,42 @@ session. The hook is only a reminder; the workflow applies even if it does not f
   On an iPhone or iPad browser it keeps the microphone connected and muted between turns exactly as the Santa
   call does (`src/lib/callAudio.ts`), says so on its start screen, and disconnects it when the call ends.
   Code: `src/components/CallScreen.tsx`, `src/components/CallCharacter.tsx`, `src/lib/look.ts`, `src/lib/callStart.ts`.
+- The fourth exception is **car mode** (the owner's ask, 24 December 2026: practise while driving, with nothing to
+  press at the wheel). After the person taps "Start the drive", it follows the same rules as the two calls: the
+  microphone opens by itself on their turn and closes after a silence, never while the coach is talking or a
+  recording is played, and never while the app is not in front; the screen always shows that it is on; "End the
+  drive" is always there; nothing is sent when nothing was said (a phone that reports no loudness cannot show
+  that, so there a take of eight seconds is written down to find out; in a conversation drive twenty seconds, and
+  forty-five where a longer answer is asked for, `answerBlindMs`). Opening its address starts nothing. The mistake cards ask ten of
+  the learner's own cards at most and then end by themselves. After Start it never asks for a tap (the
+  owner's ask, 25 December 2026: safety first, the person only talks): when it hears nothing it says the sentence
+  once more, then leaves the card, and after two such cards in a row it says so and ends by itself; when an answer
+  cannot be written down it says so and ends by itself. Leaving the app stops it at once and closes the
+  microphone; back within two minutes it says so and goes on by itself, after longer it has ended. With the mistake cards the answer is checked on the phone (`carJudge`), so no AI is asked
+  during that drive: keep it that way, voice is the app's largest cost. Nothing is shown to read while driving. The
+  coach's voice is labelled AI; the learner's own recording is only ever their own. Never write that it works with
+  the phone locked or in the background: a web page cannot do that.
+  **Drive Mode** (the owner's brief, 30 December 2026) is car mode with a talking coach: besides the mistake cards
+  there are conversation drives (everyday, the learner's own mistakes, business, fluency, free, and preparing a
+  meeting, a presentation or an interview). They follow every rule above, and these as well:
+  - A conversation drive asks the AI once for each answer (`api/agent.js`, step `drive`) and once for the summary
+    at the end. Nothing else: the opening lines, the menu, the goodbye and every error line are fixed text in
+    `src/lib/driveCoach.ts`. The mistake cards still ask no AI. A drive ends by itself after 20 minutes.
+  - The driver reads nothing, so a correction is inside what the coach says. Small slips are not said: they are
+    kept for the report (`weight: 'later'`). Never read a list, a long text or the report out loud at the wheel.
+  - What the learner asks for is understood from their own words by the same call (`intent`): there is no wake
+    word, and the microphone never opens while the coach is talking, so the coach cannot be interrupted by
+    voice. Do not write that it can. "Stop" alone is followed on the phone with no call.
+  - The focus points are the learner's own mistakes (`driveFocus`). A focus point counts as used right only in a
+    sentence of their own, never for repeating the coach. With no history, none is invented.
+  - A drive is saved as one session (`source: 'talk'` with the optional `drive` field, one id for the drive). It is
+    kept when the app is left (`draftSession`, not read into the profile) and added when it ends (`addSession`,
+    read once), before the summary is asked for; the summary is then written into the same session. So the
+    learning profile and Practice get its mistakes, also when the summary cannot be had or the screen is left.
+  - The report compares with earlier drives only when one with enough words is saved (`compareDrives`). It never
+    scores pronunciation: it reads a transcript made in a car.
+  Code: `src/components/CarScreen.tsx`, `src/lib/carScript.ts`, `src/lib/driveCoach.ts` (pure, unit tested),
+  `src/lib/driveTalk.ts`. After any change to it, run `node scripts/e2e/car.cjs <dir>`.
 - Do not loop over every session or the whole learning profile during render. Memoise, or update the
   stored profile when a session is saved (`src/lib/skills.ts`, `ingest`).
 - While recording, do not update React state more than about 4 times a second. Use `Animated` values.
