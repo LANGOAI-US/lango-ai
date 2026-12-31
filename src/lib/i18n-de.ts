@@ -2286,7 +2286,6 @@ export const DE: Record<string, string> = {
   "Use it in a new sentence": "Nutze es in einem neuen Satz",
   "I'm your mirror.": "Ich bin dein Spiegel.",
   "I bring back one sentence you really said, so you can say it better.": "Ich bringe dir einen Satz zurück, den du wirklich gesagt hast, damit du ihn besser sagst.",
-  "Yes! You fixed it.": "Ja! Du hast es verbessert.",
   // The mirror grows, and the museum of old mistakes.
   "Your mirror grows with you": "Dein Spiegel wächst mit dir",
   "Stage {n}": "Stufe {n}",
@@ -2302,6 +2301,5 @@ export const DE: Record<string, string> = {
   "Gone since {date}": "Verschwunden seit {date}",
   "On their way": "Auf dem Weg",
   "Said right at least once. Keep using them.": "Mindestens einmal richtig gesagt. Benutze sie weiter.",
-  "Yes! You fixed it. I just grew.": "Ja! Du hast es verbessert. Ich bin gerade gewachsen.",
   "Show more": "Mehr anzeigen",
 };

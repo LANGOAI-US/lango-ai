@@ -177,6 +177,8 @@ const since = (i) => mock.calls.slice(i);
     await until(q, /Flip the card/);
     // The one-time introduction is read and closed first: this checks the page as it is on every later visit.
     await until(q, /I'm your mirror/);
+    const first = await q.evaluate(() => { const el = [...document.querySelectorAll('*')].find((x) => x.children.length === 0 && x.textContent.trim() === 'Got it'); const r = el.getBoundingClientRect(); return { top: Math.round(r.top), bottom: Math.round(r.bottom), h: window.innerHeight, side: document.documentElement.scrollWidth - window.innerWidth }; });
+    check('on a small phone the introduction and its "Got it" are on the first screen, with no sideways scroll', first.top > 0 && first.bottom <= first.h && first.side <= 0, first);
     await q.getByText('Got it', { exact: true }).click();
     await q.waitForTimeout(500);
     const box = { bottom: await flipBottom(q), ...(await q.evaluate(() => ({ h: window.innerHeight, side: document.documentElement.scrollWidth - window.innerWidth }))) };

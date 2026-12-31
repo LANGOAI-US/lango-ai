@@ -2324,7 +2324,6 @@ export const AR: Record<string, string> = {
   "Use it in a new sentence": "استخدمها في جملة جديدة",
   "I'm your mirror.": "أنا مرآتك.",
   "I bring back one sentence you really said, so you can say it better.": "أعيد لك جملة قلتها فعلاً لتقولها بشكل أفضل.",
-  "Yes! You fixed it.": "نعم! لقد أصلحتها.",
   // The mirror grows, and the museum of old mistakes.
   "Your mirror grows with you": "مرآتك تكبر معك",
   "Stage {n}": "المرحلة {n}",
@@ -2340,6 +2339,5 @@ export const AR: Record<string, string> = {
   "Gone since {date}": "اختفى منذ {date}",
   "On their way": "في الطريق",
   "Said right at least once. Keep using them.": "قلتها بالشكل الصحيح مرة على الأقل. واصل استخدامها.",
-  "Yes! You fixed it. I just grew.": "نعم! لقد أصلحتها. وأنا كبرت للتو.",
   "Show more": "عرض المزيد",
 };

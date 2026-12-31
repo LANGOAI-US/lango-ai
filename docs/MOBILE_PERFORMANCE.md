@@ -770,3 +770,14 @@ master / branch: start bundle 675,477 / **679,086** bytes gzip (**914 left** und
 10 s of recording 565 and 738 / 659 and 564 ms, stop to results 1,186 and 1,151 / 1,210 and 1,183 ms, 0 page
 errors. `learning.cjs` 132 of 132, `layout.cjs` 450 of 450, `call-iphone.cjs` passes (AI mocked). The reviewer was
 not run a third time on the join (one header line and one hook argument changed).
+
+## A quieter mirror (31 December 2026, not yet live)
+
+The owner found that the mirror talked too much. It now introduces itself once on "Practice your mistakes" (who
+it is and why it is there, with "Got it", remembered on the device in `lango:mirror-intro`) and after that says
+nothing: the comments on every step of the card are gone. `measure.cjs`, master `7dec645` / branch: start bundle
+676,240 / 676,144 bytes gzip, cold load 3,285 / 3,362 ms, idle script 18 / 19 ms, tab switch 252 / 270 ms,
+10 s of recording 565 / 608 ms, stop to results 1,131 / 1,154 ms, 0 page errors. `learning.cjs` 134 of 134 (AI
+mocked; it now checks the introduction at 320 x 568 and that nothing is said after it). The reviewer read the
+code only (pass with notes, fixed: 44 px button, no bubble that moves the card, erase forgets the introduction).
+Not tested: a real phone, a screen reader.
