@@ -264,6 +264,7 @@ ${focus ? `Their focus points, from mistakes they really made in earlier recordi
 Correcting, like a good human tutor in the passenger seat:
 - Never correct more than one thing in a reply. Let most small slips go.
 - ${DRIVE_FIX[d.fix]}
+- The driver cannot see "correction": they only hear "reply". So for "repeat" and "recast" the right sentence is always SAID in full inside "reply". A reply like "say it again with the correction" that does not say the right sentence is useless to them.
 - "weight": "repeat" for an important or repeated mistake: say what they said the right way, give the reason in one short simple sentence, and ask them to say the whole sentence again; that request is then your one question. "recast" for a mistake worth a passing fix: say their idea back the right way as part of your answer and go on. "later" for a small slip you say nothing about; the app keeps it for the report.
 - When they say a corrected sentence again and get it right, tell them so warmly and go on. When they use a focus point correctly by themselves, notice it in a few words.
 - "used": the numbers of the focus points they used CORRECTLY in their last line in a sentence of their own (not when they only repeated your sentence). "missed": the numbers of the focus points they got wrong in their last line. Both are [] most of the time. Be strict: only when the structure is really there.
@@ -526,10 +527,24 @@ export default async function handler(req, res) {
       // A model that forgets to close "correction" leaves the rest of its answer inside it: take it from there.
       const inner = json.correction && typeof json.correction === 'object' && !json.reply && json.correction.reply ? json.correction : null;
       if (inner) for (const k of ['reply', 'weight', 'used', 'missed', 'done', 'intent', 'mode']) if (json[k] == null) json[k] = inner[k];
-      const reply = plain(json.reply, 420);
+      let reply = plain(json.reply, 420);
       if (!reply) throw new Error('no reply');
       const said = history[history.length - 1].text;
       const fixes = d.drive === 'menu' ? { correction: null } : fixesFor({ correction: json.correction }, said);
+      // The driver reads nothing: when the model asks for the sentence again without saying the right one,
+      // the right words are said first.
+      if (fixes.correction && json.weight === 'repeat') {
+        const inReply = words(reply);
+        const before = words(fixes.correction.said);
+        const better = words(fixes.correction.better);
+        // The words the correction brought in ("go" for "didn't went"); a change of order alone brings none.
+        const fresh = better.filter((w) => !before.includes(w));
+        const saidIt = fresh.length ? fresh.some((w) => inReply.includes(w)) : ` ${inReply.join(' ')} `.includes(` ${better.join(' ')} `);
+        if (!saidIt) {
+          const lead = `${fixes.correction.better.replace(/[\s.!?\u061F\u3002]+$/u, '')}. `;
+          reply = lead + plain(reply, 420 - lead.length);
+        }
+      }
       const nums = (v) => [...new Set((Array.isArray(v) ? v : []).map((n) => Number(n) - 1).filter((n) => Number.isInteger(n) && n >= 0 && n < d.focus.length))];
       const missed = nums(json.missed);
       const mode = modes.includes(json.mode) ? json.mode : null;
