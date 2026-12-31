@@ -15,7 +15,7 @@ import { arDate, dayLetter, dirIcon, isRTL, latinDate } from '@/lib/i18n';
 import { dayDetail, dayStart } from '@/lib/home';
 import type { Learning, Session } from '@/lib/types';
 import { checked, fillerRing, mistakes, performance, type Metric, type MetricKey, type Span } from '@/lib/performance';
-import { Analyzed } from './PerformanceRings';
+import { Analyzed } from './PerformanceAnalyzed';
 import { PerformanceDial, type DialKey } from './PerformanceDial';
 import { FeedbackCard } from './FeedbackCard';
 import { ImproveCard } from './ImproveCard';
