@@ -22,7 +22,7 @@ import { useMirrorDay } from '@/lib/useMirrorDay';
 import { MirrorBuddy } from './MirrorBuddy';
 import { MistakeCard, type CardStage } from './MistakeCard';
 import { useCelebration } from './Celebration';
-import { daysAgo, growth } from '@/lib/mirrorDay';
+import { growth } from '@/lib/mirrorDay';
 import { stopClip } from '@/lib/clips';
 import { stopSpeaking } from '@/lib/voice';
 import { useReducedMotion } from '@/lib/useReducedMotion';
@@ -35,6 +35,7 @@ import { categoryName, skillTitle } from '@/lib/skillText';
 import { colors, radius, shadow } from '@/lib/theme';
 import { dirIcon, isRTL } from '@/lib/i18n';
 import { useT } from '@/lib/useT';
+import { useMirrorIntro } from '@/lib/mirrorIntro';
 import type { Skill, SkillCategory } from '@/lib/types';
 import { DEFAULT_LOOK, VOICES, mirrorOf } from '@/lib/scenarios';
 
@@ -165,18 +166,15 @@ export default function MistakesHub() {
   // The mirror grows with every mistake said right at least once (never by itself). When that happens on this
   // visit, it says so.
   const mirrorGrowth = growth(day.saidRight);
-  // The stage before this card's answer: kept up to date until an answer is being checked, so "I just grew" is said
-  // only for the answer that really did it.
-  const [stageBefore, setStageBefore] = useState(mirrorGrowth.stage);
-  if (stage !== 'fixed' && stage !== 'checking' && stageBefore !== mirrorGrowth.stage) setStageBefore(mirrorGrowth.stage);
   const left = mirrorGrowth.need - mirrorGrowth.have;
-  const ago = example ? daysAgo(example.at, now) : 0;
-  const mirrorSays = stage === 'fix' ? t('Now say it with me.')
-    : stage === 'listening' ? t("I'm listening.")
-    : stage === 'checking' ? t('Checking...')
-    : stage === 'almost' ? t('Almost there. Try once more.')
-    : stage === 'fixed' ? t(mirrorGrowth.stage > stageBefore ? 'Yes! You fixed it. I just grew.' : 'Yes! You fixed it.')
-    : ago === 0 ? t('You said this today. Say it better now?') : ago === 1 ? t('You said this yesterday. Say it better today?') : t('You said this {n} days ago. Say it better today?', { n: ago });
+  // The mirror introduces itself once (who it is, why it is here) and after that says nothing: its face and its
+  // star show what happened. The first flip counts as read for next time, but the introduction keeps its place on
+  // this visit until "Got it", so the card never jumps under the finger.
+  const intro = useMirrorIntro();
+  const introSeen = intro.seen, introDone = intro.done;
+  const [introOpen, setIntroOpen] = useState(false);
+  if (introSeen === false && !introOpen) setIntroOpen(true);
+  useEffect(() => { if (stage !== 'said' && introSeen === false) introDone(); }, [stage, introSeen, introDone]);
   // The report is closed until it is asked for, unless there is no sentence to open with (only filler words).
   const [asked, setAsked] = useState(false);
   const report = asked || !hasCard;
@@ -247,12 +245,18 @@ export default function MistakesHub() {
               {hasCard ? (
                 <>
                   {/* First: the mirror and the card itself, with one sentence the learner really said. Every step of it is a tap. */}
-                  <View style={[styles.say, short && { minHeight: 46, paddingVertical: 5 }]} accessibilityLiveRegion="polite">
-                    <FadeIn key={`${cur.id}-${stage}`} rise={reduced ? 0 : 4}>
-                      <T w="semibold" size={13} style={{ textAlign: 'center' }}>{mirrorSays}</T>
-                    </FadeIn>
-                    <View style={styles.sayTail} />
-                  </View>
+                  {introOpen ? (
+                    <View style={[styles.say, styles.intro]}>
+                      <View style={styles.introTop}>
+                        <T w="bold" size={14} style={{ flex: 1 }}>{t("I'm your mirror.")}</T>
+                        <Pressable onPress={() => { tap(); introDone(); setIntroOpen(false); }} accessibilityRole="button" style={styles.introGo}>
+                          <T w="bold" size={13} color={colors.white}>{t('Got it')}</T>
+                        </Pressable>
+                      </View>
+                      <T size={13} color={colors.inkSoft} style={{ lineHeight: 19 }}>{t('I bring back one sentence you really said, so you can say it better.')}</T>
+                      <View style={styles.sayTail} />
+                    </View>
+                  ) : null}
                   <Animated.View style={{ transform: [{ translateX: shake }] }}>
                     <MistakeCard key={cur.id} skill={cur} example={example} now={now} inDeck queueNext={at < deckCards.length - 1 ? () => show(at + 1) : undefined} onRight={() => celebrate()} onMic={cardMic} onStage={setStage} mirrorStage={mirrorGrowth.stage} />
                   </Animated.View>
@@ -410,6 +414,9 @@ const styles = StyleSheet.create({
   reportRow: { marginTop: 22, padding: 14, borderRadius: radius.lg, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line },
   // What the mirror says, right over its face on the card.
   say: { alignSelf: 'center', maxWidth: 300, minHeight: 54, justifyContent: 'center', backgroundColor: colors.card, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 9, marginBottom: 6, ...shadow },
+  intro: { maxWidth: 340, width: '100%', alignSelf: 'center', paddingVertical: 8 },
+  introTop: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  introGo: { minHeight: 44, paddingHorizontal: 16, borderRadius: radius.pill, backgroundColor: colors.brand, alignItems: 'center', justifyContent: 'center' },
   sayTail: { position: 'absolute', bottom: -5, left: '50%', marginLeft: -6, width: 12, height: 12, borderRadius: 3, backgroundColor: colors.card, transform: [{ rotate: '45deg' }] },
   dots: { flexDirection: 'row', justifyContent: 'center', gap: 6, marginTop: 16 },
   dotStep: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.line },

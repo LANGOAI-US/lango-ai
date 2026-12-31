@@ -252,6 +252,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         try { await AsyncStorage.removeItem(KEY); } catch {}
         // The saved practice plan was made from the learner's results, so it goes too.
         try { await AsyncStorage.removeItem('lango:plan'); } catch {}
+        // The mirror introduces itself again to whoever uses this phone next (src/lib/mirrorIntro.ts).
+        try { await AsyncStorage.removeItem('lango:mirror-intro'); } catch {}
         await dropAllRecordings();
         // Keep the chosen language after erasing.
         setData((d) => {

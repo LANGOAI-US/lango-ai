@@ -2283,13 +2283,9 @@ export const ES: Record<string, string> = {
   "The full report, counted from your recordings.": "El informe completo, contado a partir de tus grabaciones.",
   "Mistakes you no longer make: {n}": "Errores que ya no cometes: {n}",
   "Make me look like you.": "Haz que me parezca a ti.",
-  "You said this today. Say it better now?": "Dijiste esto hoy. ¿Lo dices mejor ahora?",
-  "You said this yesterday. Say it better today?": "Dijiste esto ayer. ¿Lo dices mejor hoy?",
-  "You said this {n} days ago. Say it better today?": "Dijiste esto hace {n} días. ¿Lo dices mejor hoy?",
   "Use it in a new sentence": "Úsalo en una frase nueva",
-  "Now say it with me.": "Ahora dilo conmigo.",
-  "I'm listening.": "Te escucho.",
-  "Yes! You fixed it.": "¡Sí! Lo corregiste.",
+  "I'm your mirror.": "Soy tu espejo.",
+  "I bring back one sentence you really said, so you can say it better.": "Te traigo una frase que dijiste de verdad, para que la digas mejor.",
   // The mirror grows, and the museum of old mistakes.
   "Your mirror grows with you": "Tu espejo crece contigo",
   "Stage {n}": "Etapa {n}",
@@ -2305,6 +2301,5 @@ export const ES: Record<string, string> = {
   "Gone since {date}": "Desapareció el {date}",
   "On their way": "En camino",
   "Said right at least once. Keep using them.": "Dichos bien al menos una vez. Sigue usándolos.",
-  "Yes! You fixed it. I just grew.": "¡Sí! Lo corregiste. Acabo de crecer.",
   "Show more": "Mostrar más",
 };

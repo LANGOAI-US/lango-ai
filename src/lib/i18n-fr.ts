@@ -2283,13 +2283,9 @@ export const FR: Record<string, string> = {
   "The full report, counted from your recordings.": "Le rapport complet, compté à partir de tes enregistrements.",
   "Mistakes you no longer make: {n}": "Erreurs que tu ne fais plus : {n}",
   "Make me look like you.": "Fais-moi te ressembler.",
-  "You said this today. Say it better now?": "Tu as dit ça aujourd'hui. Tu le dis mieux maintenant ?",
-  "You said this yesterday. Say it better today?": "Tu as dit ça hier. Tu le dis mieux aujourd'hui ?",
-  "You said this {n} days ago. Say it better today?": "Tu as dit ça il y a {n} jours. Tu le dis mieux aujourd'hui ?",
   "Use it in a new sentence": "Utilise-le dans une nouvelle phrase",
-  "Now say it with me.": "Maintenant, dis-le avec moi.",
-  "I'm listening.": "Je t'écoute.",
-  "Yes! You fixed it.": "Oui ! Tu l'as corrigé.",
+  "I'm your mirror.": "Je suis ton miroir.",
+  "I bring back one sentence you really said, so you can say it better.": "Je te ramène une phrase que tu as vraiment dite, pour que tu la dises mieux.",
   // The mirror grows, and the museum of old mistakes.
   "Your mirror grows with you": "Ton miroir grandit avec toi",
   "Stage {n}": "Étape {n}",
@@ -2305,6 +2301,5 @@ export const FR: Record<string, string> = {
   "Gone since {date}": "Disparue depuis le {date}",
   "On their way": "En chemin",
   "Said right at least once. Keep using them.": "Dites correctement au moins une fois. Continue à les utiliser.",
-  "Yes! You fixed it. I just grew.": "Oui ! Tu l'as corrigé. Je viens de grandir.",
   "Show more": "Afficher plus",
 };
