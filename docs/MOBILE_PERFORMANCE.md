@@ -127,6 +127,15 @@ master `PR 19` 34 and 30 ms in 6 s, this branch 32 and 32 ms (budget 20). The br
 machine was slower in these runs than in earlier ones (10 s of recording 1,130 to 1,385 ms on both, 757 before),
 so whether master itself is over the budget on a phone was not shown.
 
+
+The short session report (31 December 2026). `measure.cjs`, 3 runs, this branch only (master was not measured next
+to it, and the layout test was running on the same machine, so the timings are on the slow side): start bundle
+667,397 bytes gzip (budget 680,000; Drive Mode reported 676,136 before), one script in `index.html`, load 3,581 ms,
+script while idle 19 ms in 6 s, tab switch 233 ms, Practice 199 ms, Learning records 221 ms, 10 s of recording
+622 ms script, stop to results 982 ms, 0 server calls on open, 0 page errors. The long part of the report
+(`src/components/SessionDetails.tsx`) is a chunk of its own, fetched by the tap on "See the full report".
+`Analyzed` moved to `PerformanceAnalyzed.tsx` so the Progress page and that chunk share no module (a shared one
+is pulled into the first download). On a 390 px screen the sample report is 1,396 px tall, 3,837 px when opened in full.
 <!-- measured:end -->
 
 ### A long history: 300 saved sessions

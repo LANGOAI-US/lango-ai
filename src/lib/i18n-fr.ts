@@ -2307,4 +2307,7 @@ export const FR: Record<string, string> = {
   "Said right at least once. Keep using them.": "Dites correctement au moins une fois. Continue à les utiliser.",
   "Yes! You fixed it. I just grew.": "Oui ! Tu l'as corrigé. Je viens de grandir.",
   "Show more": "Afficher plus",
+  "Hide the full report": "Masquer le rapport complet",
+  "Your best score yet": "Ton meilleur score à ce jour",
+  "+{n} since your last session": "+{n} depuis ta dernière session",
 };

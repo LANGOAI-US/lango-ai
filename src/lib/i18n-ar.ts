@@ -2345,4 +2345,7 @@ export const AR: Record<string, string> = {
   "Said right at least once. Keep using them.": "قلتها بالشكل الصحيح مرة على الأقل. واصل استخدامها.",
   "Yes! You fixed it. I just grew.": "نعم! لقد أصلحتها. وأنا كبرت للتو.",
   "Show more": "عرض المزيد",
+  "Hide the full report": "إخفاء التقرير الكامل",
+  "Your best score yet": "أفضل نتيجة لك حتى الآن",
+  "+{n} since your last session": "\u200E+{n}\u200F عن جلستك السابقة",
 };
