@@ -714,3 +714,59 @@ The branch is not slower than master anywhere beyond noise, and adds 496 bytes t
 bundle has about 5,600 bytes left under its budget: the next feature must not add to it. The timings over
 budget are the same on master, so they are this machine's, not a pass: they should be measured again on the
 usual machine. `meeting.cjs` 25 of 25, `layout.cjs` 420 of 420, `learning.cjs` 127 of 127 on this build.
+
+## The mirror on the mistakes page, and one sentence a day (30 December 2026, not yet live)
+
+"Practice your mistakes" now opens with the learner's mirror and the card of one real sentence of theirs, played
+on the page, with three mistakes for the week; the bar of kinds and the full count come after it, one tap away.
+The mirror (a small `CallCharacter`) is on every mistake card and, with the day's sentence, on Home.
+
+The first version failed the review: the face's breathing was a JavaScript loop in the browser, 1,201 ms of script
+in 6 s of an idle Home (budget 20). Now, in a browser, breathing and blinking are CSS animations, the face is
+memoised, its drawing loads when the browser is idle, and Home's card is its own file that mounts once Home is up.
+
+`node scripts/perf/measure.cjs <dir> 3`, master `3b63a1a` and this branch alternating on the same container (the
+container was noisy that evening: master alone moved between 3,564 and 3,859 ms of cold load), master / branch,
+last pair: start bundle 673,854 / 677,055 bytes gzip (budget 680,000; **about 2,900 left**), cold load 3,859 /
+3,788 ms (3,704 the run before), script while idle 21 / 22 ms in 6 s, tab switch 326 / 357 ms (332 the run
+before), Practice open 274 / 259 ms with 0 server calls and 0 recordings loaded, Learning records 304 / 284 ms,
+10 s of recording on the Record screen 949 / 912 ms (over the 650 budget in both that evening; this change does
+not touch that screen), stop to results 1,589 / 1,489 ms, heap 14.9 / 15.1 MB after, 0 page errors in both.
+
+The card itself (the reviewer's scratch probe, 390 x 844, 4x CPU, one run): resting on the front or the back 0 ms
+of script in 6 s (0 on master); 10 s of recording on the card 706 ms of script with 0 long tasks (401 on master's
+card): the mirror's mouth follows the mic, about 8 small updates a second, with no React state.
+
+`scripts/e2e/learning.cjs` 130 of 130 (AI mocked; it now checks that the page opens with the card and no count,
+that the count is one tap away, that the card flips in place with nothing sent, and that the whole front of the
+card fits 320 x 568), `scripts/e2e/layout.cjs` 420 of 420, `scripts/e2e/call-iphone.cjs` passes (the drawing of
+the call's person changed). Not tested: a real phone, Safari, the native builds (there the face uses the native
+driver as it did on calls), the mouth with a real voice in the mic, a screen reader, an account with hundreds of
+recordings, `santa-iphone.cjs` (its code was not touched).
+
+**Later the same night: the mirror grows, the museum, and the second review.** The mirror gets a star for
+mistakes said right (stages at 1, 3, 6 and 10; `growth` in `src/lib/mirrorDay.ts`), shown after the practice, and
+`/museum` lists the mistakes no longer made (`src/lib/museum.ts`, its own lazy page). The second review passed
+with notes, all fixed: the CSS breathing only runs from styles made with `StyleSheet.create` (an inline style gave
+`animation-name: none`), the mouth now moves between three shapes from a listener instead of every level change,
+Home keeps the card's height before it mounts (183 px, 223 with the link), and "I just grew" is said only when the
+stage really went up. Loading the mirror's frame with `React.lazy` from the card was tried and undone: it made
+Metro put a shared chunk and its runtime in the first download, which cost more than it saved.
+
+Final build, `node scripts/perf/measure.cjs <dir> 3`, master `354ba53` / branch, two alternating pairs: start
+bundle 675,322 / **678,920** bytes gzip (budget 680,000; **1,080 left**), cold load 4,004 and 3,995 / 4,098 and
+3,929 ms, script while idle 20 and 24 / 26 and 22 ms in 6 s, tab switch 357 and 333 / 375 and 368 ms, Practice
+open 245 and 241 / 240 and 306 ms (0 server calls, 0 recordings loaded), Learning records 328 and 301 / 314 and
+297 ms, 10 s of recording 880 and 823 / 860 and 816 ms, stop to results 1,366 and 1,337 / 1,452 and 1,291 ms,
+heap after 14.9 and 15.0 / 15.2 and 15.2 MB, 0 page errors. The container ran slow that night: master alone was
+over the load, idle and recording budgets, so read these as "the same as master", not as absolute numbers.
+`scripts/e2e/learning.cjs` 132 of 132 (AI mocked), `scripts/e2e/layout.cjs` 450 of 450 (now with `/museum`),
+`scripts/e2e/call-iphone.cjs` passes. Not tested: the same list as above, and the card's recording probe was not
+run again after the mouth change.
+
+**Joined with the points work (master `9884850`), 30 December 2026, before going live.** Two alternating pairs,
+master / branch: start bundle 675,477 / **679,086** bytes gzip (**914 left** under 680,000), cold load 3,352 and
+3,488 / 3,308 and 3,280 ms, script while idle 13 and 17 / 19 and 20 ms, tab switch 249 and 260 / 298 and 263 ms,
+10 s of recording 565 and 738 / 659 and 564 ms, stop to results 1,186 and 1,151 / 1,210 and 1,183 ms, 0 page
+errors. `learning.cjs` 132 of 132, `layout.cjs` 450 of 450, `call-iphone.cjs` passes (AI mocked). The reviewer was
+not run a third time on the join (one header line and one hook argument changed).

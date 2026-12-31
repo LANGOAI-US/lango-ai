@@ -6,7 +6,7 @@ import { Animated, Easing, Modal, Platform, Pressable, ScrollView, StyleSheet, u
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { T, tap } from './ui';
-import { Medal } from './LevelChip';
+import { LevelRing, Medal, MEDAL, ringPart } from './Medal';
 import { LEAGUES, POINTS_MASTERED, POINTS_RIGHT, type League, type Score } from '@/lib/score';
 import { colors, radius, shadowLg } from '@/lib/theme';
 import { useReducedMotion } from '@/lib/useReducedMotion';
@@ -17,8 +17,30 @@ const NATIVE = Platform.OS !== 'web';
 export function LevelSheet({ score, onClose }: { score: Score; onClose: () => void }) {
   const { t } = useT();
   const insets = useSafeAreaInsets();
+  const reduced = useReducedMotion();
   const at = LEAGUES.findIndex((l) => l.name === score.league);
   const along = (at + (score.next ? score.progress : 0)) / (LEAGUES.length - 1);
+  // The level the learner tapped on the path: the line under it says what that one takes.
+  const [pick, setPick] = useState(at);
+  // One run when the sheet opens: the line grows to the learner's place and the bars to their share.
+  const [grow] = useState(() => new Animated.Value(0));
+  const [pop] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    if (reduced) { grow.setValue(1); pop.setValue(1); return; }
+    // Widths are layout, which the native thread cannot drive: one short run, never a loop.
+    const a = Animated.timing(grow, { toValue: 1, duration: 900, delay: 250, easing: Easing.out(Easing.cubic), useNativeDriver: false });
+    const b = Animated.timing(pop, { toValue: 1, duration: 700, delay: 150, easing: Easing.out(Easing.cubic), useNativeDriver: NATIVE });
+    a.start(); b.start();
+    return () => { a.stop(); b.stop(); };
+  }, [grow, pop, reduced]);
+  const fromRight = score.right * POINTS_RIGHT;
+  const fromFixed = score.mastered * POINTS_MASTERED;
+  const picked = LEAGUES[pick];
+  const about = pick === at
+    ? (score.next ? t('{n} more points and you reach {league}.', { n: score.toNext, league: t(score.next) }) : t('This is the top level.'))
+    : pick < at
+      ? (pick === 0 ? t('This is where everyone starts.') : t('You reached {league} at {n} points.', { league: t(picked.name), n: picked.from }))
+      : t('{league} starts at {n} points. {m} more to go.', { league: t(picked.name), n: picked.from, m: picked.from - score.points });
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
       <View style={styles.root}>
@@ -28,7 +50,7 @@ export function LevelSheet({ score, onClose }: { score: Score; onClose: () => vo
           {/* The words scroll on a short phone; the button under them is always on screen. */}
           <ScrollView style={styles.scroll} bounces={false} showsVerticalScrollIndicator={false}>
           <View style={styles.head}>
-            <Medal league={score.league} size={60} />
+            <LevelRing league={score.league} part={ringPart(score, score.points)} size={64} stroke={4} />
             <View style={{ flex: 1, minWidth: 0 }}>
               <T size={13} color={colors.inkSoft}>{t('Your level')}</T>
               <T w="bold" size={24} style={{ lineHeight: 32 }} numberOfLines={1} accessibilityRole="header">{t(score.league)}</T>
@@ -36,37 +58,37 @@ export function LevelSheet({ score, onClose }: { score: Score; onClose: () => vo
             <T w="bold" size={17} numberOfLines={1}>{t('{n} points', { n: score.points })}</T>
           </View>
 
-          {/* The path. Every level is drawn in its own colour; the ones not reached yet carry a lock. */}
+          {/* The path. Every level is drawn in its own colour; the ones not reached yet carry a lock. A tap on one says what it takes. */}
           <View style={{ marginTop: 18 }}>
             <View style={styles.path}>
               <View style={styles.rail}>
-                <View style={[styles.railDone, { width: `${Math.round(along * 100)}%` }]} />
+                <Animated.View style={[styles.railDone, { backgroundColor: MEDAL[score.league][1], width: grow.interpolate({ inputRange: [0, 1], outputRange: ['0%', `${Math.round(along * 100)}%`] }) }]} />
               </View>
               {LEAGUES.map((l, k) => (
-                <View key={l.name} style={styles.stop}>
-                  <View style={[k === at ? styles.here : null, { opacity: k > at ? 0.6 : 1 }]}>
+                <Pressable key={l.name} onPress={() => { tap(); setPick(k); }} accessibilityRole="button" accessibilityState={{ selected: k === pick }} accessibilityLabel={`${t(l.name)}, ${t('{n} points', { n: l.from })}`} style={[styles.stop, styles.stopTap]} hitSlop={{ top: 8, bottom: 30 }}>
+                  <Animated.View style={[k === pick ? styles.here : styles.notHere, { opacity: k > at ? 0.6 : 1, transform: [{ scale: pop.interpolate({ inputRange: [0, Math.min(0.9, 0.15 + k * 0.17), 1], outputRange: [0.4, 0.4, 1], extrapolate: 'clamp' }) }] }]}>
                     <Medal league={l.name} size={k === at ? 38 : 30} locked={k > at} />
-                  </View>
-                </View>
+                  </Animated.View>
+                </Pressable>
               ))}
             </View>
             <View style={{ flexDirection: 'row', marginTop: 6 }}>
               {LEAGUES.map((l, k) => (
                 <View key={l.name} style={styles.stop}>
-                  <T w={k === at ? 'bold' : 'medium'} size={11} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{t(l.name)}</T>
+                  <T w={k === pick ? 'bold' : 'medium'} size={11} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{t(l.name)}</T>
                   <T size={11} color={colors.inkSoft}>{l.from}</T>
                 </View>
               ))}
             </View>
           </View>
 
-          <View style={styles.next}>
-            <T w="semibold" size={14}>{score.next ? t('{n} more points and you reach {league}.', { n: score.toNext, league: t(score.next) }) : t('This is the top level.')}</T>
+          <View style={styles.next} accessibilityLiveRegion="polite">
+            <T w="semibold" size={14}>{about}</T>
           </View>
 
           <T w="bold" size={15} style={{ marginTop: 16 }}>{t('How you earn points')}</T>
-          <Earn n={POINTS_RIGHT} bg={colors.goodSoft} color="#146C3A" title={t('A sentence you say right')} sub={t('Each new sentence counts once.')} />
-          <Earn n={POINTS_MASTERED} bg={colors.goldSoft} color={colors.ink} title={t('A mistake that stays fixed')} sub={t('You said it right on different days.')} />
+          <Earn n={POINTS_RIGHT} bg={colors.goodSoft} color="#146C3A" bar={colors.good} share={score.points ? fromRight / score.points : 0} grow={grow} title={t('A sentence you say right')} sub={t('Each new sentence counts once.')} sofar={t('So far: {n} sentences, {p} points', { n: score.right, p: fromRight })} />
+          <Earn n={POINTS_MASTERED} bg={colors.goldSoft} color={colors.ink} bar={colors.gold} share={score.points ? fromFixed / score.points : 0} grow={grow} title={t('A mistake that stays fixed')} sub={t('You said it right on different days.')} sofar={t('So far: {n} mistakes, {p} points', { n: score.mastered, p: fromFixed })} />
           <T size={12} color={colors.inkSoft} style={{ marginTop: 12 }}>{t('No points for opening the app or repeating the same sentence. Every point is something you really said.')}</T>
           </ScrollView>
 
@@ -79,13 +101,18 @@ export function LevelSheet({ score, onClose }: { score: Score; onClose: () => vo
   );
 }
 
-function Earn({ n, bg, color, title, sub }: { n: number; bg: string; color: string; title: string; sub: string }) {
+/** One way to earn points, with what the learner has really earned that way and its share of all their points as a bar. */
+function Earn({ n, bg, color, bar, share, grow, title, sub, sofar }: { n: number; bg: string; color: string; bar: string; share: number; grow: Animated.Value; title: string; sub: string; sofar: string }) {
   return (
     <View style={styles.earn}>
       <View style={[styles.plus, { backgroundColor: bg }]}><T w="bold" size={15} color={color}>+{n}</T></View>
       <View style={{ flex: 1, minWidth: 0 }}>
         <T w="semibold" size={14}>{title}</T>
         <T size={12} color={colors.inkSoft}>{sub}</T>
+        <View style={styles.bar}>
+          <Animated.View style={{ height: 6, borderRadius: 3, backgroundColor: bar, width: grow.interpolate({ inputRange: [0, 1], outputRange: ['0%', `${Math.round(share * 100)}%`] }) }} />
+        </View>
+        <T w="semibold" size={12}>{sofar}</T>
       </View>
     </View>
   );
@@ -152,11 +179,15 @@ const styles = StyleSheet.create({
   path: { flexDirection: 'row', alignItems: 'center', height: 46 },
   // The rail runs from the middle of the first medal to the middle of the last: a tenth of the row in from each side.
   rail: { position: 'absolute', start: '10%', end: '10%', top: 21, height: 4, borderRadius: 2, backgroundColor: colors.line },
-  railDone: { height: 4, borderRadius: 2, backgroundColor: colors.ink },
+  railDone: { height: 4, borderRadius: 2 },
   stop: { flex: 1, alignItems: 'center', minWidth: 0 },
+  // The whole height of the row answers a tap (a browser has no hitSlop).
+  stopTap: { alignSelf: 'stretch', justifyContent: 'center', minHeight: 46 },
+  notHere: { padding: 2, borderRadius: 24, borderWidth: 2, borderColor: 'transparent' },
   here: { padding: 2, borderRadius: 24, borderWidth: 2, borderColor: colors.ink, backgroundColor: colors.card },
   next: { marginTop: 14, backgroundColor: colors.bg, borderRadius: radius.md, paddingHorizontal: 14, paddingVertical: 12 },
-  earn: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 10 },
+  earn: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, marginTop: 12 },
+  bar: { height: 6, borderRadius: 3, backgroundColor: colors.line, marginTop: 6, marginBottom: 4, overflow: 'hidden' },
   plus: { width: 52, height: 40, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   ok: { marginTop: 16, minHeight: 50, borderRadius: radius.pill, backgroundColor: colors.ink, alignItems: 'center', justifyContent: 'center' },
   up: { flex: 1, backgroundColor: colors.ink, paddingHorizontal: 24, gap: 10 },

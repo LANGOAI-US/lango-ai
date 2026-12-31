@@ -60,7 +60,8 @@ const text = (p) => p.evaluate(() => document.body.innerText);
       if (OUT) await p.screenshot({ path: `${OUT}/en-390-4-level-up.png` });
       await p.getByText('Keep going', { exact: true }).last().click(); await p.evaluate(() => { for (const e of document.querySelectorAll('*')) if (e.scrollTop > 0) e.scrollTop = 0; }); await p.waitForTimeout(500);
       t = await text(p);
-      check('back on Practice: +10 points, 150, and the next goal is Gold', /\+10 points/.test(t) && /350 points to Gold/.test(t) && !/You moved up/.test(t), t.slice(0, 300));
+      const note = await p.evaluate(() => [...document.querySelectorAll('[aria-live="polite"]')].some((e) => e.textContent.trim() === '+10 points'));
+      check('back on Practice: the +10 points note plays after the level-up screen, 150, and the next goal is Gold', note && /350 points to Gold/.test(t) && !/You moved up/.test(t), t.slice(0, 300));
       if (OUT) await p.screenshot({ path: `${OUT}/en-390-3-earned.png` });
       check('no page errors in the whole flow', errs.length === 0, errs);
     }

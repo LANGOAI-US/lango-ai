@@ -16,6 +16,7 @@ import { asTarget } from '@/lib/target';
 import { ParagraphChallenge, type ChallengeResult } from '@/components/ParagraphChallenge';
 import { Compare } from '@/components/Compare';
 import { useCelebration } from '@/components/Celebration';
+import { PointsPill } from '@/components/LevelChip';
 import { scoreOf } from '@/lib/score';
 import { statusOf } from '@/lib/skills';
 import { useStore } from '@/lib/store';
@@ -58,7 +59,7 @@ function MasterBody() {
 
   // Points and league, counted from what was really said right.
   const score = useMemo(() => scoreOf(learning, statusOf, source?.target || 'en'), [learning, source?.target]);
-  const { celebrate, shake, overlay } = useCelebration(score.points);
+  const { celebrate, shake, overlay } = useCelebration(score);
 
   // Create the record the first time this session is opened here, so progress is kept.
   useEffect(() => {
@@ -119,10 +120,7 @@ function MasterBody() {
       <Header title={tr('Master this session')} onBack={() => (router.canGoBack() ? router.back() : router.replace('/home'))} />
       <Animated.View style={{ flex: 1, transform: [{ translateX: shake }] }}>
       <ScrollView ref={scroller} contentContainerStyle={{ padding: 20, paddingBottom: 48 }} showsVerticalScrollIndicator={false}>
-        <View style={styles.points}>
-          <Ionicons name="trophy" size={16} color={colors.gold} />
-          <T w="bold" size={13}>{tr(score.league)} · {tr('{n} points', { n: score.points })}</T>
-        </View>
+        <PointsPill score={score} target={source?.target || 'en'} tone="soft" full style={styles.points} />
         <Steps step={step} verified={verified} total={total} ready={ready} mastered={record.status === 'mastered'} onPick={(s) => { if (!cardBusy) setStep(s); }} />
 
         {step === 'fix' ? (
@@ -340,7 +338,7 @@ const styles = StyleSheet.create({
   segTap: { flex: 1, height: 44, justifyContent: 'center' },
   seg: { height: 8, borderRadius: 4 },
   back: { gap: 10, marginTop: 12, padding: 12, borderRadius: radius.md, backgroundColor: colors.white },
-  points: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'center', backgroundColor: colors.goldSoft, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 6, marginBottom: 12 },
+  points: { alignSelf: 'center', marginBottom: 12 },
   steps: { flexDirection: 'row', gap: 8 },
   step: { flex: 1, alignItems: 'center', gap: 4, paddingVertical: 10, paddingHorizontal: 4, borderRadius: radius.md, backgroundColor: colors.card, borderWidth: 1.5, borderColor: colors.line },
   stepOn: { borderColor: colors.brand },

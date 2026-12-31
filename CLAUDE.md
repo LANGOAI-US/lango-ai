@@ -117,6 +117,12 @@ said with their own recording; a tap flips it to the right sentence (AI voice, l
 it; what was heard is shown word by word; every try is listed under the one before; and before and after can be
 heard one after the other. A new practice screen follows this pattern instead of inventing another one.
 
+- "Practice your mistakes" (`src/components/MistakesHub.tsx`) opens with the card itself, played on the page: the
+  learner's mirror (`src/components/MirrorBuddy.tsx`) brings one real sentence of theirs a day and three mistakes for
+  the week (`src/lib/mirrorDay.ts`). It never opens with a count of mistakes, and the count is never hidden: the bar
+  of kinds and the full report come after the practice, one tap away (the owner's decision, 30 December 2026).
+- The mirror's face only shows what is happening (it says the AI line, listens, is glad). In a browser its breathing
+  and blinking are CSS animations: never a JavaScript loop on a face that stays on screen.
 - Green and red words mean "this word was heard" or "was not", from the transcript. Never call it a pronunciation score.
 - Saying the sentence back is saved as `via: 'repeat'`. On its own it never makes a target mastered.
 - The card sends nothing until a tap: the flip, each play button and the mic.
