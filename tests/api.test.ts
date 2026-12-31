@@ -504,6 +504,20 @@ test('Drive Mode: one turn keeps only what can be trusted from the model, and th
     try { await handler(req({ mode: 'drive', target: 'en', lang: 'ar', coach: 'Maya', name: 'Sam', level: 'B1', focus, fix: 'after', ease: 0, setup: [], ...body }), r); } finally { release(); }
     return { status: r.statusCode, body: JSON.parse(r.body) };
   };
+  // The driver reads nothing: a request to say it again that does not say the right words gets them put in front.
+  answer = { intent: 'none', mode: null, correction: { said: "didn't went", better: "didn't go", issue: 'Past tense', why: 'Base verb after did not.' }, weight: 'repeat', used: [], missed: [1], done: false, reply: 'Please say the sentence again with the correction.' };
+  const silent = await ask({ drive: 'daily', history: [{ role: 'me', text: "I didn't went to work" }] });
+  assert.equal(silent.body.reply, "didn't go. Please say the sentence again with the correction.");
+  // The right words are in the reply, though not the whole corrected sentence: nothing is added.
+  answer = { ...(answer as object), correction: { said: "I didn't went to work", better: "I didn't go to work.", issue: 'Past tense', why: 'Base verb.' }, reply: "After didn't we say go. Can you say it again?" };
+  const part = await ask({ drive: 'daily', history: [{ role: 'me', text: "I didn't went to work" }] });
+  assert.equal(part.body.reply, "After didn't we say go. Can you say it again?");
+  answer = { ...(answer as object), reply: 'Say it again, the right way.' };
+  const dot = await ask({ drive: 'daily', history: [{ role: 'me', text: "I didn't went to work" }] });
+  assert.equal(dot.body.reply, "I didn't go to work. Say it again, the right way.");
+  answer = { ...(answer as object), reply: "We say: I didn't go to work. Can you say it again?" };
+  const spoken = await ask({ drive: 'daily', history: [{ role: 'me', text: "I didn't went to work" }] });
+  assert.equal(spoken.body.reply, "We say: I didn't go to work. Can you say it again?");
   // A model that forgets to close "correction" leaves its reply inside it: the turn is still read.
   answer = { intent: 'none', mode: null, correction: { said: 'he is engineer', better: 'he is an engineer', issue: 'Article', why: 'Jobs need an.', weight: 'repeat', used: [], missed: [], done: false, reply: 'We say he is an engineer. Can you say it again?' } };
   const nested = await ask({ drive: 'daily', history: [{ role: 'me', text: 'I think he is engineer' }] });
