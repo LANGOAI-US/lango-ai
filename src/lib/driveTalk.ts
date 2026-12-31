@@ -5,11 +5,30 @@
 // tab and the records all get it like any other conversation.
 // It says nothing and hears nothing itself: the car screen (src/components/CarScreen.tsx) owns the voice and
 // the microphone, and asks this for the next line.
-import { agentDrive, agentWrap, type ChatLine, type DriveTurn, type Level, type Wrap } from './api';
+import { agentWrap, post, type AgentBase, type ChatLine, type CoachTurn, type Level, type Wrap } from './api';
 import { DRIVE_LINES, PREP_MODES, driveLang, isDriveMode, saidRight, type DriveFix, type DriveFix1, type DriveFocus, type DriveMode, type DriveNote, type TalkMode } from './driveCoach';
 import { talkSession, type TalkMsg } from './talkSession';
 import type { Target, Variety } from './target';
 import type { Session } from './types';
+
+/** One turn of Drive Mode: what the coach says, what the learner asked for in their own words, and the coaching for their line. */
+type DriveIntent = 'none' | 'end' | 'slower' | 'faster' | 'easier' | 'harder' | 'again' | 'topic' | 'mistakes' | 'fix_more' | 'fix_less' | 'fix_big' | 'mode';
+type DriveTurn = {
+  reply: string;
+  intent: DriveIntent;
+  mode: string | null;
+  correction: CoachTurn['correction'];
+  weight: 'repeat' | 'recast' | 'later' | null;
+  /** Places in `focus` that were used right, and wrong, in the learner's last line. */
+  used: number[];
+  missed: number[];
+  done: boolean;
+};
+function agentDrive(base: AgentBase, level: Level, body: { drive: string; focus: { label: string; wrong: string; right: string }[]; fix: string; ease: number; notes?: string; setup: ChatLine[]; history: ChatLine[] }) {
+  // Shorter than a call's turn: a driver waiting in silence does not know what is happening.
+  // No second try here: the car screen asks the driver for the answer again, which is one call and a shorter silence.
+  return post<DriveTurn>('/api/agent', { mode: 'drive', ...base, level, ...body }, 25000);
+}
 
 /** Lines of the conversation sent with each turn. Older ones are left out (the first lines of a preparation stay). */
 const SENT = 14;
